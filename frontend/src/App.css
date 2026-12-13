@@ -191,3 +191,72 @@
         grid-template-columns: 1fr;
     }
 }
+
+
+/* Backend connection status */
+
+.status-heading.online {
+    color: #86efac;
+}
+
+.status-heading.offline {
+    color: #fca5a5;
+}
+
+.status-heading.loading {
+    color: #fcd34d;
+}
+
+.status-dot.online {
+    background: #22c55e;
+}
+
+.status-dot.offline {
+    background: #ef4444;
+}
+
+.status-dot.loading {
+    background: #f59e0b;
+    animation: pulse 1.2s infinite;
+}
+
+.retry-button {
+    margin-top: 18px;
+    padding: 9px 16px;
+
+    background: #1e293b;
+    color: #f8fafc;
+
+    border: 1px solid #475569;
+    border-radius: 7px;
+
+    cursor: pointer;
+    font-size: 13px;
+
+    transition: background 0.2s;
+}
+
+.retry-button:hover:not(:disabled) {
+    background: #334155;
+}
+
+.retry-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.retry-button:focus-visible {
+    outline: 2px solid #a5b4fc;
+    outline-offset: 3px;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.3;
+    }
+}
+

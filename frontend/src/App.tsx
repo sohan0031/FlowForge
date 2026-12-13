@@ -1,5 +1,6 @@
 
 import NodeCard from "./components/NodeCard";
+import BackendStatus from "./components/BackendStatus"; 
 import "./App.css";
 
 const nodeTypes = [
@@ -70,18 +71,7 @@ function App() {
 
                 </section>
 
-                <section className="status-card">
-
-                    <div className="status-heading">
-                        <span className="status-dot"></span>
-                        <strong>Frontend initialized</strong>
-                    </div>
-
-                    <p>
-                        Backend integration is our next milestone.
-                    </p>
-
-                </section>
+                <BackendStatus />
 
                 <section className="nodes-section">
 
