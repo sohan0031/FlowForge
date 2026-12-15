@@ -1,7 +1,7 @@
 generator client {
-  provider            = "prisma-client"
-  output              = "../src/generated/prisma"
-  moduleFormat        = "esm"
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
   generatedFileExtension = "ts"
   importFileExtension    = "js"
 }
@@ -9,6 +9,42 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum WorkflowStatus {
+  DRAFT
+  READY
+}
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum NodeExecutionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+enum NodeType {
+  TRIGGER
+  HTTP
+  TRANSFORM
+  CONDITION
+  OUTPUT
+}
+
+// ==========================================
+// USER MODEL
+// ==========================================
 
 model User {
   id           String   @id @default(uuid()) @db.Uuid
@@ -18,5 +54,82 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  workflows Workflow[]
+
   @@map("users")
+}
+
+// ==========================================
+// WORKFLOW MODEL
+// ==========================================
+
+model Workflow {
+  id          String         @id @default(uuid()) @db.Uuid
+  ownerId     String         @map("owner_id") @db.Uuid
+  name        String         @db.VarChar(150)
+  description String?        @db.Text
+  definition  Json           @db.JsonB
+  status      WorkflowStatus @default(DRAFT)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  executions Execution[]
+
+  @@index([ownerId, updatedAt(sort: Desc), id(sort: Desc)])
+  @@map("workflows")
+}
+
+// ==========================================
+// EXECUTION MODEL
+// ==========================================
+
+model Execution {
+  id               String          @id @default(uuid()) @db.Uuid
+  workflowId       String          @map("workflow_id") @db.Uuid
+  workflowSnapshot Json            @map("workflow_snapshot") @db.JsonB
+  status           ExecutionStatus @default(PENDING)
+  output           Json?           @db.JsonB
+  error            Json?           @db.JsonB
+  idempotencyKey   String?         @map("idempotency_key") @db.VarChar(128)
+
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(3)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+
+  workflow       Workflow        @relation(fields: [workflowId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  nodeExecutions NodeExecution[]
+
+  @@unique([workflowId, idempotencyKey])
+  @@index([workflowId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("executions")
+}
+
+// ==========================================
+// NODE EXECUTION MODEL
+// ==========================================
+
+model NodeExecution {
+  id          String              @id @default(uuid()) @db.Uuid
+  executionId String              @map("execution_id") @db.Uuid
+  nodeId      String              @map("node_id")
+  nodeType    NodeType            @map("node_type")
+  status      NodeExecutionStatus @default(PENDING)
+
+  input      Json?   @db.JsonB
+  output     Json?   @db.JsonB
+  error      Json?   @db.JsonB
+  skipReason String? @map("skip_reason")
+
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(3)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  durationMs  Int?      @map("duration_ms")
+
+  execution Execution @relation(fields: [executionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([executionId, nodeId])
+  @@map("node_executions")
 }

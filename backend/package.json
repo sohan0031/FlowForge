@@ -12,7 +12,12 @@
     "db:validate": "prisma validate --config prisma.config.ts",
     "db:check": "npm run build && node dist/scripts/checkDatabase.js",
     "prebuild": "npm run db:generate",
-    "pretypecheck": "npm run db:generate"
+    "pretypecheck": "npm run db:generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:status": "prisma migrate status",
+    "db:seed": "prisma db seed",
+    "seed:run": "npm run build && node dist/scripts/seed.js"
   },
   "keywords": [],
   "author": "",
