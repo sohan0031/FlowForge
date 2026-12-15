@@ -126,6 +126,7 @@ Detailed documentation covering the requirements, architecture, component respon
 | [Workflow Engine Design](docs/architecture/04-workflow-engine-design.md) | Graph validation and execution |
 | [API Contracts](docs/architecture/05-api-contracts.md) | REST API specifications |
 | [Architecture Decisions](docs/architecture/06-architecture-decisions.md) | Engineering decisions and trade-offs |
+| [Database Design](docs/database/01-database-design.md) | PostgreSQL schema, ER diagram, indexing, migrations and connection management |
 
 [View Complete Architecture Documentation](docs/architecture/README.md)
 
@@ -280,7 +281,7 @@ FlowForge is being developed with the following principles:
 - [x] Module 2 - Technical Foundations
 - [x] Module 3 - Project Setup and Environment
 - [x] Module 4 - System Design and Architecture
-- [ ] Module 5 - PostgreSQL and Prisma
+- [x] Module 5 - PostgreSQL and Prisma
 - [ ] Module 6 - Backend REST API Development
 - [ ] Module 7 - Authentication and Authorization
 - [ ] Module 8 - React Frontend Development

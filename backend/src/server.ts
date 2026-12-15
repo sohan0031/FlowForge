@@ -1,22 +1,144 @@
+import { createServer } from "node:http";
+import { once } from "node:events";
 
 import app from "./app.js";
 import { env } from "./config/env.js";
+import { prisma } from "./config/database.js";
 
 const HOST = "127.0.0.1";
 
-app.listen(env.PORT, HOST, (error?: Error) => {
+const SHUTDOWN_TIMEOUT_MS = 10000;
 
-    if (error) {
-        console.error("Failed to start FlowForge:", error.message);
-        process.exitCode = 1;
+const server = createServer(app);
+
+let isShuttingDown = false;
+
+
+// Gracefully stop the application.
+
+async function shutdown(
+    signal: string
+): Promise<void> {
+
+    if (isShuttingDown) {
         return;
     }
 
-    console.log("=================================");
-    console.log("FlowForge Backend Started");
-    console.log(`Environment: ${env.NODE_ENV}`);
-    console.log(`Server: http://${HOST}:${env.PORT}`);
-    console.log(`Health: http://${HOST}:${env.PORT}/api/health`);
-    console.log("=================================");
+    isShuttingDown = true;
 
-});
+    console.log(`\nReceived ${signal}`);
+    console.log("Shutting down FlowForge...");
+
+    const forceShutdown = setTimeout(() => {
+
+        console.error(
+            "Shutdown deadline exceeded. Forcing exit."
+        );
+
+        process.exit(1);
+
+    }, SHUTDOWN_TIMEOUT_MS);
+
+    forceShutdown.unref();
+
+    try {
+
+        // Stop accepting new HTTP requests.
+        await new Promise<void>((resolve, reject) => {
+
+            server.close((error) => {
+
+                if (error) {
+                    reject(error);
+                } else {
+                    resolve();
+                }
+
+            });
+
+        });
+
+        console.log("HTTP server closed.");
+
+        // Release database connections.
+        await prisma.$disconnect();
+
+        console.log("Database connections closed.");
+
+        clearTimeout(forceShutdown);
+
+        console.log("FlowForge stopped successfully.");
+
+        process.exitCode = 0;
+
+    } catch {
+
+        console.error("Graceful shutdown failed.");
+
+        process.exitCode = 1;
+
+    }
+}
+
+
+// Initialize and start the application.
+
+async function start(): Promise<void> {
+
+    try {
+
+        // Initialize database connectivity.
+        await prisma.$connect();
+
+        // Verify that PostgreSQL can execute queries.
+        await prisma.$queryRaw`SELECT 1`;
+
+        console.log("PostgreSQL connected successfully.");
+
+        // Start HTTP server.
+        const listening = once(server, "listening");
+
+        server.listen(env.PORT, HOST);
+
+        await listening;
+
+        console.log("=================================");
+        console.log("FlowForge Backend Started");
+        console.log(`Environment: ${env.NODE_ENV}`);
+        console.log(`Server: http://${HOST}:${env.PORT}`);
+        console.log(
+            `Health: http://${HOST}:${env.PORT}/api/health`
+        );
+        console.log("=================================");
+
+        // Register shutdown handlers.
+        process.on("SIGINT", () => {
+            void shutdown("SIGINT");
+        });
+
+        process.on("SIGTERM", () => {
+            void shutdown("SIGTERM");
+        });
+
+    } catch (error) {
+
+        console.error("Failed to start FlowForge.");
+
+        if (error instanceof Error) {
+            console.error(`Error type: ${error.name}`);
+        }
+
+        try {
+            await prisma.$disconnect();
+        } catch {
+            console.error(
+                "Failed to release database connections."
+            );
+        }
+
+        process.exitCode = 1;
+
+    }
+}
+
+void start();

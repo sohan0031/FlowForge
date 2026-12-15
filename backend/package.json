@@ -17,7 +17,9 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "db:seed": "prisma db seed",
-    "seed:run": "npm run build && node dist/scripts/seed.js"
+    "seed:run": "npm run build && node dist/scripts/seed.js",
+    "test:db": "tsx --test test/database.test.ts",
+    "pretest:db": "npm run db:generate"
   },
   "keywords": [],
   "author": "",
