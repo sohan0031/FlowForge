@@ -10,7 +10,9 @@
     "test": "tsx --test test/app.test.ts",
     "db:generate": "prisma generate --config prisma.config.ts",
     "db:validate": "prisma validate --config prisma.config.ts",
-    "db:check": "npm run build && node dist/scripts/checkDatabase.js"
+    "db:check": "npm run build && node dist/scripts/checkDatabase.js",
+    "prebuild": "npm run db:generate",
+    "pretypecheck": "npm run db:generate"
   },
   "keywords": [],
   "author": "",
