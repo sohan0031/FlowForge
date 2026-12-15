@@ -24,3 +24,6 @@ Thumbs.db
 
 # Editor files
 .idea/
+
+# Generated Prisma Client
+/backend/src/generated/prisma/
