@@ -89,9 +89,10 @@ test("Unknown endpoint returns HTTP 404", async () => {
     const data = await response.json();
 
     assert.deepEqual(data, {
-        success: false,
-        message: "API endpoint not found"
-    });
+    success: false,
+    code: "ROUTE_NOT_FOUND",
+    message: "API endpoint not found"
+});
 
 });
 
@@ -116,9 +117,10 @@ test("Invalid JSON returns HTTP 400", async () => {
     const data = await response.json();
 
     assert.deepEqual(data, {
-        success: false,
-        message: "Invalid JSON request body"
-    });
+    success: false,
+    code: "INVALID_JSON",
+    message: "Invalid JSON request body"
+});
 
 });
 
@@ -145,8 +147,9 @@ test("Oversized JSON returns HTTP 413", async () => {
     const data = await response.json();
 
     assert.deepEqual(data, {
-        success: false,
-        message: "Request body is too large"
-    });
+    success: false,
+    code: "PAYLOAD_TOO_LARGE",
+    message: "Request body is too large"
+});
 
 });
