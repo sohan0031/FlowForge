@@ -1,0 +1,147 @@
+# 05 — API contracts and execution lifecycle
+
+**Status:** Proposed REST contracts; only the health API is reported implemented. [Architecture index](README.md)
+
+## Common conventions
+
+Resource APIs use JSON. Authenticated routes accept `Authorization: Bearer <access-token>` in the proposed JWT design. Verify the token and ownership on the server. Do not accept owner identity from request bodies. Return 404 for private resources outside the user's scope to avoid revealing their existence.
+
+Success:
+
+```json
+{"success":true,"data":{"id":"wf_001","name":"Inventory Monitor"}}
+```
+
+Failure:
+
+```json
+{"success":false,"code":"INVALID_WORKFLOW","message":"Workflow validation failed","errors":[{"code":"CYCLE_DETECTED","message":"Workflow contains a directed cycle"}]}
+```
+
+Use stable error codes and sanitized messages. HTTP 204 has no body. The existing `/api/health` response remains a simple exception. DTOs must exclude password hashes and sensitive credentials.
+
+## Endpoint catalogue
+
+| Method | Endpoint | Auth | Success |
+|---|---|---|---|
+| GET | `/api/health` | No | 200 |
+| POST | `/api/auth/register` | No | 201 |
+| POST | `/api/auth/login` | No | 200 |
+| GET | `/api/auth/me` | Yes | 200 |
+| POST | `/api/workflows` | Yes | 201 |
+| GET | `/api/workflows` | Yes | 200 |
+| GET | `/api/workflows/:id` | Yes | 200 |
+| PUT | `/api/workflows/:id` | Yes | 200 |
+| DELETE | `/api/workflows/:id` | Yes | 204 |
+| POST | `/api/workflows/:id/validate` | Yes | 200 |
+| POST | `/api/workflows/:id/execute` | Yes | 201 direct; 202 queued later |
+| GET | `/api/workflows/:id/executions` | Yes | 200 |
+| GET | `/api/executions/:id` | Yes | 200 |
+| GET | `/api/executions/:id/nodes` | Yes | 200 |
+
+Register accepts name, email and password and returns public user data. Login accepts email and password and returns a signed access token and public user data. Password hashing, token expiry, secure storage and session management are finalized in Module 7.
+
+## Workflow contracts
+
+Create request (`POST /api/workflows`):
+
+```json
+{
+  "name":"Inventory Monitor",
+  "description":"Monitor product stock",
+  "definition":{"nodes":[],"edges":[]}
+}
+```
+
+Example response (201):
+
+```json
+{
+  "success":true,
+  "data":{
+    "id":"wf_001","name":"Inventory Monitor",
+    "description":"Monitor product stock","status":"DRAFT",
+    "definition":{"nodes":[],"edges":[]}
+  }
+}
+```
+
+PUT replaces editable fields and recomputes readiness. List returns lightweight metadata; detail returns the complete definition. Delete is proposed as soft deletion: hide the workflow and reject new runs while preserving authorized historical execution access. Existing accepted runs use their snapshots. Resolve update/run/delete races through database consistency controls.
+
+Validation of saved definitions returns 200 with `data.valid` and `data.errors` even when the graph is invalid. The validation request itself succeeded. Execution of an invalid graph instead returns 422 and does not start a run.
+
+## Direct execution (MVP)
+
+```mermaid
+sequenceDiagram
+    participant UI as React
+    participant API as Express / service
+    participant DB as PostgreSQL
+    participant ENG as Engine
+    UI->>API: POST /api/workflows/:id/execute
+    API->>DB: Load authorized workflow revision
+    API->>API: Validate executable definition
+    API->>DB: Create PENDING run with snapshot
+    API->>DB: Set RUNNING
+    API->>ENG: Execute bounded selected path
+    ENG-->>API: Node results and outcome
+    API->>DB: Persist results and terminal status
+    API-->>UI: 201 Created with execution resource
+```
+
+The request waits for bounded execution. A recorded node failure is a FAILED execution, not necessarily an HTTP server failure: return 201 if the run was successfully created and its outcome persisted. Infrastructure exceptions are handled separately. Set a total deadline that fits deployment request limits; do not run unbounded workflows in this mode. Avoid holding a DB transaction open during external calls.
+
+## Background execution (later)
+
+Atomically create execution and outbox record, then return 202 with the execution ID once acceptance is durable. The outbox publisher dispatches the job, and the worker claims it, executes the saved snapshot, persists checkpoints and finalizes its state. Status may already have advanced by the time the client receives its response.
+
+Example accepted response:
+
+```json
+{"success":true,"data":{"executionId":"exec_001","workflowId":"wf_001","status":"PENDING"}}
+```
+
+For both stages, the status endpoint is the authoritative source of run progress.
+
+## Execution monitoring
+
+`GET /api/executions/exec_001` returns, for example:
+
+```json
+{
+  "success":true,
+  "data":{
+    "id":"exec_001","workflowId":"wf_001","status":"COMPLETED",
+    "progress":{"completedNodes":5,"failedNodes":0,"skippedNodes":1,"totalNodes":6},
+    "output":{"message":"Low stock alert","data":{"title":"Laptop","stock":5}},
+    "error":null
+  }
+}
+```
+
+A failed run can still be retrieved with HTTP 200. Return a structured error with code, sanitized message and node ID when applicable. Node results include type, status, bounded/redacted input and output, timestamps and duration. Future retry attempts require separate records.
+
+Initially poll active runs at a proposed two-second interval, with no overlapping requests. Stop on a terminal state or page departure; back off on repeated errors. SSE is a potential later improvement.
+
+## Lists and idempotency
+
+Example: `GET /api/workflows/wf_001/executions?limit=20&status=FAILED&cursor=example-cursor`. Return `data.items` and `data.nextCursor` (null at end). Validate limits and cursor scope, order stably by creation timestamp plus unique ID and use matching indexes.
+
+Plan an `Idempotency-Key` header for execution creation. Scope the key to user and operation, atomically enforce uniqueness, and associate it with the run. A retry with the same logical request returns the existing run; mismatched reuse is a conflict. This prevents duplicate run creation, not necessarily duplicate external side effects. Exact replay responses and retention policy are to be finalized in reliability modules.
+
+## Error/status mapping
+
+| Code | Use |
+|---|---|
+| 400 | Malformed request or basic schema failure |
+| 401 | Missing or invalid credentials |
+| 403 | Forbidden action where disclosure is appropriate |
+| 404 | Missing or inaccessible resource |
+| 409 | Conflict, e.g. duplicate email or incompatible key reuse |
+| 413 | Oversized request |
+| 422 | Definition not executable |
+| 429 | Rate limit |
+| 500 | Unexpected internal failure |
+| 503 | Required service temporarily unavailable |
+
+Future APIs for scheduling, webhook triggers, cancellation and session refresh are deferred. Contract examples are illustrative and will be refined alongside implementation and integration tests.

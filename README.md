@@ -1,45 +1,15 @@
+## System Design & Architecture
 
-# FlowForge
+FlowForge follows a modular architecture with a
+custom graph-based workflow execution engine.
 
-A visual workflow automation platform powered by a custom
-graph-based execution engine.
+The complete system design documentation includes:
 
-## Overview
+- [High-Level Design](docs/architecture/01-high-level-design.md)
+- [Component Architecture](docs/architecture/02-component-architecture.md)
+- [Low-Level Design](docs/architecture/03-low-level-design.md)
+- [Workflow Engine Design](docs/architecture/04-workflow-engine-design.md)
+- [API Contracts](docs/architecture/05-api-contracts.md)
+- [Architecture Decisions](docs/architecture/06-architecture-decisions.md)
 
-FlowForge aims to enable users to design, configure, execute
-and monitor automated workflows through a visual interface.
-
-## Planned Features
-
-- Drag-and-drop workflow editor
-- Configurable HTTP request nodes
-- Data transformation
-- Conditional branching
-- Graph validation and cycle detection
-- Custom workflow execution engine
-- Persistent execution history
-- Authentication and authorization
-- Background job processing
-- Automated retries and failure recovery
-
-## Technology Stack
-
-- Frontend: React.js, TypeScript
-- Backend: Node.js, Express.js, TypeScript
-- Database: PostgreSQL, Prisma
-- Background Processing: Redis, BullMQ
-- Deployment: Docker
-
-## Project Structure
-
-- frontend/ - Frontend application
-- backend/ - Backend application
-- docs/ - Project documentation
-
-## Development Status
-
-Initial project setup.
-
-## Author
-
-Sohan Patil
+[View Complete Architecture Documentation](docs/architecture/README.md)
