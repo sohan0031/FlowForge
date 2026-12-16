@@ -7,7 +7,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test test/app.test.ts test/requestValidation.test.ts test/workflowValidation.test.ts test/workflowService.test.ts test/workflowRoutes.test.ts test/executionService.test.ts test/executionRoutes.test.ts test/authConfig.test.ts test/passwordService.test.ts test/authService.test.ts test/tokenService.test.ts test/authenticate.test.ts test/passwordPolicy.test.ts test/authRateLimiter.test.ts test/authRoutes.test.ts",
+    "test": "tsx --test test/app.test.ts test/requestValidation.test.ts test/workflowValidation.test.ts test/workflowService.test.ts test/workflowRoutes.test.ts test/executionService.test.ts test/executionRoutes.test.ts test/authConfig.test.ts test/passwordService.test.ts test/authService.test.ts test/tokenService.test.ts test/authenticate.test.ts test/passwordPolicy.test.ts test/authRateLimiter.test.ts test/authRoutes.test.ts test/productionApp.test.ts",
     "db:generate": "prisma generate --config prisma.config.ts",
     "db:validate": "prisma validate --config prisma.config.ts",
     "db:check": "npm run build && node dist/scripts/checkDatabase.js",

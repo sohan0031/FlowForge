@@ -1,5 +1,5 @@
-
 import express from "express";
+import type { Express, Router } from "express";
 
 import healthRoutes from "./routes/health.routes.js";
 
@@ -7,23 +7,60 @@ import { requestLogger } from "./middleware/requestLogger.js";
 import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
-const app = express();
+export interface ApiRouters {
+    auth: Router;
+    workflows: Router;
+    executions: Router;
+}
 
-app.disable("x-powered-by");
+export function createApp(
+    routers?: ApiRouters
+): Express {
 
-// Request logging middleware
-app.use(requestLogger);
+    const app = express();
 
-// Parse incoming JSON request bodies
-app.use(express.json({ limit: "1mb" }));
+    app.disable("x-powered-by");
 
-// API routes
-app.use("/api/health", healthRoutes);
+    // Request logging.
+    app.use(requestLogger);
 
-// Handle unmatched routes
-app.use(notFound);
+    // JSON request parsing.
+    app.use(express.json({
+        limit: "1mb"
+    }));
 
-// Centralized error handling
-app.use(errorHandler);
+    // Public health endpoint.
+    app.use("/api/health", healthRoutes);
 
-export default app;
+    // Application API routes.
+    if (routers) {
+
+        app.use(
+            "/api/auth",
+            routers.auth
+        );
+
+        app.use(
+            "/api",
+            routers.executions
+        );
+
+        app.use(
+            "/api/workflows",
+            routers.workflows
+        );
+
+    }
+
+    // Unmatched routes.
+    app.use(notFound);
+
+    // Centralized error handling.
+    app.use(errorHandler);
+
+    return app;
+}
+
+// Preserve the database-independent application
+// used by existing foundational HTTP tests.
+export default createApp();

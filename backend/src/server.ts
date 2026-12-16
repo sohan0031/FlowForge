@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
 
-import app from "./app.js";
+// import app from "./app.js";
 import { env } from "./config/env.js";
 import { prisma } from "./config/database.js";
 
@@ -9,7 +9,7 @@ const HOST = "127.0.0.1";
 
 const SHUTDOWN_TIMEOUT_MS = 10000;
 
-const server = createServer(app);
+const server = createServer();
 
 let isShuttingDown = false;
 
@@ -86,6 +86,14 @@ async function shutdown(
 async function start(): Promise<void> {
 
     try {
+                // Initialize the complete application.
+        const { createProductionApp } = await import(
+            "./productionApp.js"
+        );
+
+        const app = createProductionApp();
+
+        server.on("request", app);
 
         // Initialize database connectivity.
         await prisma.$connect();
