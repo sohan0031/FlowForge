@@ -1,86 +1,348 @@
+/* ==========================================
+   APPLICATION LAYOUT
+   ========================================== */
 
-.app {
+.workspace-layout {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
     min-height: 100vh;
 }
 
-.header {
+.workspace-sidebar {
+    position: sticky;
+    top: 0;
+
     display: flex;
-    justify-content: space-between;
-    align-items: center;
+    flex-direction: column;
 
-    padding: 18px 40px;
+    height: 100vh;
+    height: 100dvh;
 
-    background: #111827;
-    border-bottom: 1px solid #263244;
+    padding: 28px 16px;
+
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
 }
 
-.brand {
+.workspace-content {
+    min-width: 0;
+    min-height: 100vh;
+}
+
+.workspace-content:focus {
+    outline: none;
+}
+
+
+/* ==========================================
+   BRAND
+   ========================================== */
+
+.workspace-brand {
     display: flex;
     align-items: center;
     gap: 12px;
+
+    padding: 0 8px;
+    margin-bottom: 44px;
+
+    color: var(--text-primary);
+    text-decoration: none;
 }
 
-.brand-logo {
+.workspace-brand-icon {
     display: grid;
     place-items: center;
 
-    width: 38px;
-    height: 38px;
+    width: 42px;
+    height: 42px;
+
+    flex-shrink: 0;
 
     background: #6366f1;
-    border-radius: 10px;
-
     color: white;
-    font-weight: 700;
-    font-size: 22px;
+
+    border-radius: 12px;
 }
 
-.brand h2 {
+.workspace-brand-name {
     font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.6px;
 }
 
-.header-label {
-    color: #94a3b8;
+
+/* ==========================================
+   SIDEBAR NAVIGATION
+   ========================================== */
+
+.workspace-navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.workspace-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    min-height: 46px;
+    padding: 12px 14px;
+
+    border-radius: 8px;
+
+    color: var(--text-secondary);
+    text-decoration: none;
+
     font-size: 14px;
+    font-weight: 500;
+
+    transition:
+        background 150ms ease,
+        color 150ms ease;
 }
 
-.main-content {
-    max-width: 1100px;
+.workspace-nav-link svg {
+    flex-shrink: 0;
+}
+
+.workspace-nav-link:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+}
+
+.workspace-nav-link.active {
+    background: var(--accent-background);
+    color: #c7d2fe;
+}
+
+
+/* ==========================================
+   PAGE LAYOUT
+   ========================================== */
+
+.workspace-page {
+    max-width: 1280px;
+
     margin: 0 auto;
-    padding: 64px 24px 24px;
+    padding: 48px 40px;
 }
 
-.hero {
+.workspace-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+
     margin-bottom: 32px;
 }
 
-.eyebrow {
-    color: #a5b4fc;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 2px;
+.workspace-page-header h1 {
+    color: var(--text-primary);
+
+    font-size: clamp(27px, 3vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.8px;
 }
 
-.hero h1 {
-    font-size: clamp(30px, 5vw, 48px);
-    margin: 16px 0;
-}
+.workspace-page-header p {
+    margin-top: 9px;
 
-.hero p {
-    color: #94a3b8;
-    font-size: 17px;
+    color: var(--text-secondary);
+
+    font-size: 15px;
     line-height: 1.7;
-    max-width: 650px;
 }
+
+.workspace-section {
+    margin-top: 36px;
+}
+
+.workspace-section > h2 {
+    margin-bottom: 16px;
+
+    font-size: 18px;
+    font-weight: 600;
+}
+
+
+/* ==========================================
+   DASHBOARD SHORTCUTS
+   ========================================== */
+
+.workspace-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.workspace-shortcut {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 18px;
+
+    min-height: 130px;
+    padding: 24px;
+
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+
+    text-decoration: none;
+
+    transition:
+        background 150ms ease,
+        border-color 150ms ease,
+        transform 150ms ease;
+}
+
+.workspace-shortcut:hover {
+    background: var(--surface-hover);
+    border-color: var(--accent);
+    transform: translateY(-2px);
+}
+
+.workspace-card-icon {
+    display: grid;
+    place-items: center;
+
+    width: 48px;
+    height: 48px;
+
+    border-radius: 12px;
+
+    color: var(--accent-hover);
+    background: var(--accent-background);
+}
+
+.workspace-shortcut h2 {
+    margin-bottom: 7px;
+
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.workspace-shortcut p {
+    color: var(--text-secondary);
+
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.workspace-shortcut > svg {
+    color: var(--text-secondary);
+
+    transition:
+        color 150ms ease,
+        transform 150ms ease;
+}
+
+.workspace-shortcut:hover > svg {
+    color: var(--accent-hover);
+    transform: translateX(3px);
+}
+
+
+/* ==========================================
+   EMPTY STATES
+   ========================================== */
+
+.workspace-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 340px;
+    padding: 48px 24px;
+
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+
+    text-align: center;
+}
+
+.workspace-empty-icon {
+    display: grid;
+    place-items: center;
+
+    width: 72px;
+    height: 72px;
+
+    margin-bottom: 24px;
+
+    background: var(--accent-background);
+    color: var(--accent-hover);
+
+    border-radius: 18px;
+}
+
+.workspace-empty h1,
+.workspace-empty h2 {
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.workspace-empty p {
+    max-width: 420px;
+    margin-top: 12px;
+
+    color: var(--text-secondary);
+
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+
+/* ==========================================
+   BUTTONS
+   ========================================== */
+
+.workspace-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+
+    min-height: 42px;
+    margin-top: 24px;
+    padding: 10px 18px;
+
+    color: white;
+    background: #4f46e5;
+
+    border: 1px solid transparent;
+    border-radius: 8px;
+
+    font-size: 14px;
+    font-weight: 600;
+
+    text-decoration: none;
+
+    transition:
+        background 150ms ease,
+        border-color 150ms ease;
+}
+
+.workspace-button:hover {
+    background: #6366f1;
+}
+
+
+/* ==========================================
+   BACKEND CONNECTION STATUS
+   ========================================== */
 
 .status-card {
     padding: 24px;
 
-    background: #111827;
-    border: 1px solid #334155;
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 12px;
-
-    margin-bottom: 40px;
 }
 
 .status-heading {
@@ -88,112 +350,8 @@
     align-items: center;
     gap: 10px;
 
-    color: #86efac;
+    font-size: 15px;
 }
-
-.status-dot {
-    width: 9px;
-    height: 9px;
-
-    background: #22c55e;
-    border-radius: 50%;
-}
-
-.status-card p {
-    color: #94a3b8;
-    margin-top: 10px;
-    font-size: 14px;
-}
-
-.nodes-section h2 {
-    font-size: 25px;
-}
-
-.section-description {
-    color: #94a3b8;
-    margin-top: 10px;
-    margin-bottom: 24px;
-    line-height: 1.6;
-}
-
-.node-grid {
-    display: grid;
-
-    grid-template-columns:
-        repeat(auto-fit, minmax(240px, 1fr));
-
-    gap: 20px;
-}
-
-.node-card {
-    background: #111827;
-    border: 1px solid #263244;
-    border-radius: 12px;
-
-    padding: 24px;
-
-    transition:
-        transform 0.2s,
-        border-color 0.2s;
-}
-
-.node-card:hover {
-    transform: translateY(-3px);
-    border-color: #6366f1;
-}
-
-.node-icon {
-    display: grid;
-    place-items: center;
-
-    width: 45px;
-    height: 45px;
-
-    background: #25254d;
-    color: #a5b4fc;
-
-    border-radius: 10px;
-
-    font-size: 22px;
-    margin-bottom: 20px;
-}
-
-.node-card h3 {
-    font-size: 17px;
-    margin-bottom: 10px;
-}
-
-.node-card p {
-    color: #94a3b8;
-    font-size: 14px;
-    line-height: 1.6;
-}
-
-.footer {
-    border-top: 1px solid #263244;
-    margin-top: 48px;
-    padding-top: 24px;
-
-    color: #64748b;
-    font-size: 13px;
-}
-
-@media (max-width: 600px) {
-    .header {
-        padding: 16px 20px;
-    }
-
-    .main-content {
-        padding-top: 36px;
-    }
-
-    .node-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-
-/* Backend connection status */
 
 .status-heading.online {
     color: #86efac;
@@ -207,56 +365,201 @@
     color: #fcd34d;
 }
 
+.status-dot {
+    width: 9px;
+    height: 9px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+}
+
 .status-dot.online {
-    background: #22c55e;
+    background: var(--success);
 }
 
 .status-dot.offline {
-    background: #ef4444;
+    background: var(--danger);
 }
 
 .status-dot.loading {
-    background: #f59e0b;
+    background: var(--warning);
     animation: pulse 1.2s infinite;
 }
 
+.status-card p {
+    margin-top: 12px;
+
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.7;
+}
+
 .retry-button {
+    min-height: 40px;
     margin-top: 18px;
-    padding: 9px 16px;
+    padding: 8px 16px;
 
-    background: #1e293b;
-    color: #f8fafc;
+    color: var(--text-primary);
+    background: var(--surface-hover);
 
-    border: 1px solid #475569;
-    border-radius: 7px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
 
-    cursor: pointer;
     font-size: 13px;
+    font-weight: 500;
 
-    transition: background 0.2s;
+    transition:
+        background 150ms ease,
+        border-color 150ms ease;
 }
 
 .retry-button:hover:not(:disabled) {
-    background: #334155;
+    background: var(--accent-background);
+    border-color: var(--accent);
 }
 
 .retry-button:disabled {
     opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.retry-button:focus-visible {
-    outline: 2px solid #a5b4fc;
-    outline-offset: 3px;
 }
 
 @keyframes pulse {
-    0%, 100% {
+
+    0%,
+    100% {
         opacity: 1;
     }
 
     50% {
         opacity: 0.3;
     }
+
 }
 
+
+/* ==========================================
+   ACCESSIBILITY
+   ========================================== */
+
+.skip-link {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+
+    z-index: 100;
+
+    padding: 12px 18px;
+
+    background: #4f46e5;
+    color: white;
+
+    border-radius: 8px;
+
+    text-decoration: none;
+
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: translateY(0);
+}
+
+
+/* ==========================================
+   TABLET RESPONSIVENESS
+   ========================================== */
+
+@media (max-width: 1024px) {
+
+    .workspace-layout {
+        grid-template-columns: 216px minmax(0, 1fr);
+    }
+
+    .workspace-page {
+        padding: 36px 28px;
+    }
+
+    .workspace-shortcuts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}
+
+
+/* ==========================================
+   MOBILE RESPONSIVENESS
+   ========================================== */
+
+@media (max-width: 768px) {
+
+    .workspace-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .workspace-sidebar {
+        position: static;
+
+        height: auto;
+        padding: 18px 16px;
+
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .workspace-brand {
+        margin-bottom: 20px;
+    }
+
+    .workspace-navigation {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+    }
+
+    .workspace-nav-link {
+        flex-direction: column;
+        justify-content: center;
+        gap: 6px;
+
+        min-height: 60px;
+        padding: 9px 5px;
+
+        font-size: 12px;
+    }
+
+    .workspace-content {
+        min-height: 0;
+    }
+
+    .workspace-page {
+        padding: 28px 20px;
+    }
+
+    .workspace-page-header {
+        margin-bottom: 24px;
+    }
+
+    .workspace-shortcuts {
+        gap: 14px;
+    }
+
+    .workspace-shortcut {
+        min-height: 110px;
+        padding: 18px;
+        gap: 12px;
+    }
+
+    .workspace-shortcut h2 {
+        font-size: 15px;
+    }
+
+    .workspace-section {
+        margin-top: 28px;
+    }
+
+    .workspace-empty {
+        min-height: 300px;
+        padding: 36px 18px;
+    }
+
+}

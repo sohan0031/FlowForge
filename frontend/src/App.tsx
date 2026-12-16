@@ -1,112 +1,67 @@
+import {
+    Routes,
+    Route,
+    Navigate
+} from "react-router";
 
-import NodeCard from "./components/NodeCard";
-import BackendStatus from "./components/BackendStatus"; 
+import WorkspaceLayout from
+    "./layouts/WorkspaceLayout";
+
+import {
+    DashboardPage,
+    WorkflowsPage,
+    ExecutionsPage,
+    NotFoundPage
+} from "./pages/WorkspacePages";
+
 import "./App.css";
 
-const nodeTypes = [
-    {
-        id: "trigger",
-        title: "Manual Trigger",
-        description: "Start a workflow manually.",
-        icon: "▶"
-    },
-    {
-        id: "http",
-        title: "HTTP Request",
-        description: "Connect to external APIs.",
-        icon: "🌐"
-    },
-    {
-        id: "transform",
-        title: "Data Transformation",
-        description: "Extract and transform workflow data.",
-        icon: "⇄"
-    },
-    {
-        id: "condition",
-        title: "Condition",
-        description: "Choose an execution path based on a condition.",
-        icon: "◇"
-    },
-    {
-        id: "output",
-        title: "Output",
-        description: "Display the final workflow result.",
-        icon: "▤"
-    }
-];
 
-function App() {
+export default function App() {
 
     return (
-        <div className="app">
 
-            <header className="header">
+        <Routes>
 
-                <div className="brand">
-                    <span className="brand-logo">F</span>
-                    <h2>FlowForge</h2>
-                </div>
+            <Route
+                path="/"
+                element={<WorkspaceLayout />}
+            >
 
-                <span className="header-label">
-                    Workspace
-                </span>
+                <Route
+                    index
+                    element={
+                        <Navigate
+                            to="/dashboard"
+                            replace
+                        />
+                    }
+                />
 
-            </header>
+                <Route
+                    path="dashboard"
+                    element={<DashboardPage />}
+                />
 
-            <main className="main-content">
+                <Route
+                    path="workflows"
+                    element={<WorkflowsPage />}
+                />
 
-                <section className="hero">
+                <Route
+                    path="executions"
+                    element={<ExecutionsPage />}
+                />
 
-                    <span className="eyebrow">
-                        WORKFLOW AUTOMATION PLATFORM
-                    </span>
+                <Route
+                    path="*"
+                    element={<NotFoundPage />}
+                />
 
-                    <h1>Welcome to FlowForge</h1>
+            </Route>
 
-                    <p>
-                        Build, execute and monitor automated
-                        workflows through a visual interface.
-                    </p>
+        </Routes>
 
-                </section>
-
-                <BackendStatus />
-
-                <section className="nodes-section">
-
-                    <h2>Workflow building blocks</h2>
-
-                    <p className="section-description">
-                        Planned reusable operations for
-                        creating automated workflows.
-                    </p>
-
-                    <div className="node-grid">
-
-                        {nodeTypes.map((node) => (
-
-                            <NodeCard
-                                key={node.id}
-                                title={node.title}
-                                description={node.description}
-                                icon={node.icon}
-                            />
-
-                        ))}
-
-                    </div>
-
-                </section>
-
-                <footer className="footer">
-                    FlowForge · Development Foundation
-                </footer>
-
-            </main>
-
-        </div>
     );
-}
 
-export default App;
+}

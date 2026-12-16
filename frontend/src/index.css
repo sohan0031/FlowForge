@@ -1,12 +1,32 @@
-
 :root {
-    font-family: Inter, Arial, sans-serif;
-    color: #f8fafc;
-    background: #0b1120;
+    font-family:
+        Inter, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+
+    color-scheme: dark;
+
+    --background: #0d111a;
+    --sidebar: #121722;
+    --surface: #161d2b;
+    --surface-hover: #1c2638;
+    --border: #2a3445;
+
+    --text-primary: #f1f5f9;
+    --text-secondary: #a3aec2;
+
+    --accent: #818cf8;
+    --accent-hover: #a5b4fc;
+    --accent-background: #29294d;
+
+    --success: #4ade80;
+    --danger: #f87171;
+    --warning: #fbbf24;
+
+    color: var(--text-primary);
+    background: var(--background);
 
     font-synthesis: none;
     text-rendering: optimizeLegibility;
-
     -webkit-font-smoothing: antialiased;
 }
 
@@ -17,6 +37,10 @@
 body {
     margin: 0;
     min-width: 320px;
+    min-height: 100vh;
+}
+
+#root {
     min-height: 100vh;
 }
 
@@ -34,6 +58,44 @@ select {
     font: inherit;
 }
 
-#root {
-    min-height: 100vh;
+button,
+a,
+input,
+textarea,
+select {
+    -webkit-tap-highlight-color: transparent;
 }
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: not-allowed;
+}
+
+a {
+    color: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent-hover);
+    outline-offset: 4px;
+}
+
+::selection {
+    background: var(--accent-background);
+    color: white;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+}   
