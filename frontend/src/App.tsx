@@ -27,10 +27,11 @@ import {
 
 } from "./pages/WorkspacePages";
 
-import AuthPlaceholderPage from
-    "./pages/AuthPlaceholderPage";
+import RegisterPage from "./pages/RegisterPage";
 
 import "./App.css";
+
+import LoginPage from "./pages/LoginPage";
 
 
 export default function App() {
@@ -59,22 +60,14 @@ export default function App() {
                 <Route element={<AuthLayout />}>
 
                     <Route
-                        path="/login"
-                        element={
-                            <AuthPlaceholderPage
-                                mode="login"
-                            />
-                        }
-                    />
+    path="/login"
+    element={<LoginPage />}
+/>
 
                     <Route
-                        path="/register"
-                        element={
-                            <AuthPlaceholderPage
-                                mode="register"
-                            />
-                        }
-                    />
+    path="/register"
+    element={<RegisterPage />}
+/>
 
                 </Route>
 

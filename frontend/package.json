@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "tsx --test test/api.test.ts test/authApi.test.ts test/authStore.test.ts test/authRedirect.test.ts",
+    "test": "tsx --test test/api.test.ts test/authApi.test.ts test/authStore.test.ts test/authRedirect.test.ts test/authForms.test.ts",
     "test:typecheck": "tsc --noEmit -p test/tsconfig.json"
   },
   "dependencies": {
