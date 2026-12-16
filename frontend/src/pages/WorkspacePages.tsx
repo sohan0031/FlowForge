@@ -9,8 +9,16 @@ import {
 
 import BackendStatus from "../components/BackendStatus";
 
+import RecentWorkflows from
+    "../features/workflows/RecentWorkflows";
+
+import { useAuth } from
+    "../features/auth/auth.context.ts";
+
 
 export function DashboardPage() {
+
+    const { user } = useAuth();
 
     return (
 
@@ -107,6 +115,11 @@ export function DashboardPage() {
                 className="workspace-section"
                 aria-labelledby="system-status-heading"
             >
+                {user && (
+
+    <RecentWorkflows key={user.id} />
+
+)}
 
                 <h2 id="system-status-heading">
                     System status

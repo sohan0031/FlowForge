@@ -1,0 +1,39 @@
+export type WorkflowStatus =
+    "DRAFT" | "READY";
+
+
+export interface WorkflowSummary {
+
+    id: string;
+
+    name: string;
+
+    description: string | null;
+
+    status: WorkflowStatus;
+
+    createdAt: string;
+
+    updatedAt: string;
+
+}
+
+
+export interface WorkflowPage {
+
+    items: WorkflowSummary[];
+
+    nextCursor: string | null;
+
+}
+
+
+export interface ListWorkflowOptions {
+
+    limit?: number;
+
+    status?: WorkflowStatus;
+
+    cursor?: string;
+
+}
