@@ -1,6 +1,8 @@
 # 05 — API contracts and execution lifecycle
 
-**Status:** Proposed REST contracts; only the health API is reported implemented. [Architecture index](README.md)
+**Status:** Module 6 implements workflow management and execution history API components. Production authentication and protected route registration remain pending until Module 7. Execution creation and processing remain planned.
+
+[Architecture index](README.md) | [Current REST API Implementation](../backend/01-rest-api-implementation.md)
 
 ## Common conventions
 

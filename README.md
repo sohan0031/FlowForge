@@ -18,6 +18,7 @@ The project is being developed around a custom graph-based execution engine, wit
 | ORM | Prisma |
 | Testing | Node.js Test Runner |
 | Version Control | Git, GitHub |
+| Runtime Validation | Zod |
 
 **Planned Technologies:** React Flow, Redis, BullMQ, Docker, and GitHub Actions.
 
@@ -37,6 +38,22 @@ The project is being developed around a custom graph-based execution engine, wit
 - Database connectivity verification
 - Software Requirements Specification (SRS)
 - Comprehensive system design documentation
+- Version-controlled database migrations and seed data
+- Graceful backend startup and shutdown
+- Strongly typed workflow and node schemas
+- Graph validation using three-color DFS
+- Draft and executable workflow validation
+- Owner-scoped workflow CRUD operations
+- Workflow and execution history cursor pagination
+- Automatic workflow readiness calculation
+- Soft deletion and historical snapshot preservation
+- Workflow management REST API components
+- Execution history REST API components
+- Centralized structured API error responses
+- 84 automated test cases across application and database suites
+
+Protected resource routers are implemented and tested in isolated
+test applications. Production registration awaits Module 7 authentication.
 
 ---
 
@@ -127,6 +144,7 @@ Detailed documentation covering the requirements, architecture, component respon
 | [API Contracts](docs/architecture/05-api-contracts.md) | REST API specifications |
 | [Architecture Decisions](docs/architecture/06-architecture-decisions.md) | Engineering decisions and trade-offs |
 | [Database Design](docs/database/01-database-design.md) | PostgreSQL schema, ER diagram, indexing, migrations and connection management |
+| [REST API Implementation](docs/backend/01-rest-api-implementation.md) | Implemented endpoints, validation, pagination, security and testing |
 
 [View Complete Architecture Documentation](docs/architecture/README.md)
 
@@ -183,6 +201,17 @@ Generate Prisma Client:
 
 ```bash
 npm run db:generate
+```
+Apply committed database migrations:
+
+```bash
+npm run db:deploy
+```
+
+Optionally create demonstration data in the local development database:
+
+```bash
+npm run db:seed
 ```
 
 Verify database connectivity:
@@ -242,10 +271,13 @@ GET /api/health
 
 ```bash
 npm run db:validate
+npm run db:status
 npm run db:check
 npm run typecheck
-npm test
 npm run build
+npx tsc -p test/tsconfig.json
+npm test
+npm run test:db
 ```
 
 ### Frontend
@@ -282,7 +314,7 @@ FlowForge is being developed with the following principles:
 - [x] Module 3 - Project Setup and Environment
 - [x] Module 4 - System Design and Architecture
 - [x] Module 5 - PostgreSQL and Prisma
-- [ ] Module 6 - Backend REST API Development
+- [x] Module 6 - Backend REST API Development
 - [ ] Module 7 - Authentication and Authorization
 - [ ] Module 8 - React Frontend Development
 - [ ] Module 9 - Visual Workflow Editor
@@ -300,9 +332,16 @@ FlowForge is being developed with the following principles:
 
 ## Development Status
 
-The application foundation, system design, and initial database integration have been implemented.
+Modules 1–6 have been implemented, covering product planning,
+system design, database infrastructure, workflow validation,
+workflow persistence, business logic and REST API components.
 
-Database models, workflow functionality, and the custom execution engine are being developed incrementally.
+The next milestone is authentication and authorization, followed
+by frontend development, visual workflow editing and the custom
+execution engine.
+
+FlowForge is currently under active development and has not yet
+been publicly deployed.
 
 ---
 
