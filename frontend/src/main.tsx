@@ -4,6 +4,9 @@ import { BrowserRouter } from "react-router";
 
 import App from "./App.tsx";
 
+import AuthProvider from
+    "./features/auth/AuthProvider.tsx";
+
 import "./index.css";
 
 
@@ -15,7 +18,11 @@ createRoot(
 
         <BrowserRouter>
 
-            <App />
+            <AuthProvider>
+
+                <App />
+
+            </AuthProvider>
 
         </BrowserRouter>
 
