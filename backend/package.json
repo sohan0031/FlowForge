@@ -18,7 +18,7 @@
     "db:status": "prisma migrate status",
     "db:seed": "prisma db seed",
     "seed:run": "npm run build && node dist/scripts/seed.js",
-    "test:db": "tsx --test test/database.test.ts test/workflowRepository.test.ts test/executionRepository.test.ts test/apiIntegration.test.ts test/userRepository.test.ts",
+    "test:db": "tsx --test test/database.test.ts test/workflowRepository.test.ts test/executionRepository.test.ts test/apiIntegration.test.ts test/userRepository.test.ts test/authIntegration.test.ts",
     "pretest:db": "npm run db:generate",
     "pretest": "npm run db:generate"
   },

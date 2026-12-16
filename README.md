@@ -51,6 +51,14 @@ The project is being developed around a custom graph-based execution engine, wit
 - Execution history REST API components
 - Centralized structured API error responses
 - 84 automated test cases across application and database suites
+- Workflow CRUD APIs and graph validation
+- Execution history and node execution APIs
+- JWT-based authentication and authorization
+- Secure password hashing and common-password screening
+- Authentication rate limiting
+- Resource ownership enforcement
+- Production API route integration
+- Database-backed authentication integration tests
 
 Protected resource routers are implemented and tested in isolated
 test applications. Production registration awaits Module 7 authentication.
@@ -145,6 +153,7 @@ Detailed documentation covering the requirements, architecture, component respon
 | [Architecture Decisions](docs/architecture/06-architecture-decisions.md) | Engineering decisions and trade-offs |
 | [Database Design](docs/database/01-database-design.md) | PostgreSQL schema, ER diagram, indexing, migrations and connection management |
 | [REST API Implementation](docs/backend/01-rest-api-implementation.md) | Implemented endpoints, validation, pagination, security and testing |
+| [Authentication and Authorization](docs/authentication/01-authentication.md) | Authentication architecture, password security, JWT, rate limiting, authorization and testing |
 
 [View Complete Architecture Documentation](docs/architecture/README.md)
 
@@ -193,7 +202,18 @@ NODE_ENV=development
 DATABASE_URL="postgresql://flowforge_app:YOUR_PASSWORD@127.0.0.1:5432/flowforge"
 
 SHADOW_DATABASE_URL="postgresql://flowforge_app:YOUR_PASSWORD@127.0.0.1:5432/flowforge_shadow"
+
+JWT_SECRET=YOUR_64_CHARACTER_HEXADECIMAL_SECRET
+
 ```
+Generate a cryptographically random JWT signing secret:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Copy the generated value into the local `.env` file.
+Never commit the actual signing secret.
 
 Replace the password placeholders with your PostgreSQL application user password. URL-encode special characters where necessary.
 
@@ -315,7 +335,7 @@ FlowForge is being developed with the following principles:
 - [x] Module 4 - System Design and Architecture
 - [x] Module 5 - PostgreSQL and Prisma
 - [x] Module 6 - Backend REST API Development
-- [ ] Module 7 - Authentication and Authorization
+- [x] Module 7 - Authentication and Authorization
 - [ ] Module 8 - React Frontend Development
 - [ ] Module 9 - Visual Workflow Editor
 - [ ] Module 10 - Graph-Based Execution Engine
@@ -332,16 +352,20 @@ FlowForge is being developed with the following principles:
 
 ## Development Status
 
-Modules 1–6 have been implemented, covering product planning,
-system design, database infrastructure, workflow validation,
-workflow persistence, business logic and REST API components.
+## Development Status
 
-The next milestone is authentication and authorization, followed
-by frontend development, visual workflow editing and the custom
-execution engine.
+Modules 1–7 have been implemented, covering product
+planning, technical foundations, system architecture,
+PostgreSQL integration, backend REST APIs, authentication
+and resource-level authorization.
 
-FlowForge is currently under active development and has not yet
-been publicly deployed.
+The backend currently exposes workflow management,
+workflow validation, execution history, and authentication
+APIs.
+
+The visual workflow editor, workflow execution engine,
+background processing, advanced reliability features,
+and cloud deployment are still under development.
 
 ---
 
