@@ -27,3 +27,9 @@ Thumbs.db
 
 # Generated Prisma Client
 /backend/src/generated/prisma/
+
+# Local AI coding-agent skills
+/backend/.agents/
+/backend/.claude/
+/backend/.windsurf/
+/backend/skills-lock.json
