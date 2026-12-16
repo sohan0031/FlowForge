@@ -29,6 +29,10 @@ import {
     loginSchema
 } from "./auth.schemas.js";
 
+import {
+    assertAcceptablePassword
+} from "./passwordPolicy.service.js";
+
 
 // ==========================================
 // SERVICE DEPENDENCIES
@@ -160,6 +164,17 @@ export class AuthService {
             input
 
         );
+
+        assertAcceptablePassword(
+
+    data.password,
+
+    {
+        name: data.name,
+        email: data.email
+    }
+
+);
 
 
         // Hash before attempting persistence.

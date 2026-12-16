@@ -238,7 +238,7 @@ test("Preserves password whitespace and Unicode characters", async () => {
         [password]
     );
 
-    const minimumPassword = "a".repeat(15);
+    const minimumPassword = "aB3!cD4?eF5#gH6";
 
     await service.register({
         ...registerInput,
@@ -250,7 +250,7 @@ test("Preserves password whitespace and Unicode characters", async () => {
         [minimumPassword]
     );
 
-    const maximumPassword = "é".repeat(512);
+    const maximumPassword = "éñ".repeat(256);
 
     await service.register({
         ...registerInput,
@@ -557,3 +557,50 @@ test("Propagates authentication resource exhaustion errors", async () => {
         expected
     );
 });
+
+// TEST 12: PASSWORD SCREENING BEFORE HASHING
+
+test("Rejects weak registration passwords before hashing or persistence", async () => {
+
+    const repository = createRepository();
+    const passwords = createPasswords();
+
+    const service = new AuthService(
+        repository,
+        passwords
+    );
+
+    const weakPasswords = [
+        "flowforgepassword123",
+        "passwordpassword",
+        "a".repeat(20),
+        "123456789012345"
+    ];
+
+    for (const password of weakPasswords) {
+
+        await assert.rejects(
+
+            service.register({
+                ...registerInput,
+                password
+            }),
+
+            matchesError(400, "WEAK_PASSWORD")
+
+        );
+
+    }
+
+    assert.equal(
+        passwords.hashPassword.mock.callCount(),
+        0
+    );
+
+    assert.equal(
+        repository.create.mock.callCount(),
+        0
+    );
+
+});
+
