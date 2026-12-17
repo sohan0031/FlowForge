@@ -1,3 +1,25 @@
+import type {
+    DraftWorkflowDefinition
+} from "./workflow.definition.ts";
+
+
+export type {
+
+    DraftWorkflowDefinition,
+
+    DraftWorkflowNode,
+
+    WorkflowEdge,
+
+    SaveWorkflowInput,
+
+    WorkflowValidationIssue,
+
+    WorkflowValidationResult
+
+} from "./workflow.definition.ts";
+
+
 export type WorkflowStatus =
     "DRAFT" | "READY";
 
@@ -15,6 +37,16 @@ export interface WorkflowSummary {
     createdAt: string;
 
     updatedAt: string;
+
+}
+
+
+export interface WorkflowDetail
+    extends WorkflowSummary {
+
+    ownerId: string;
+
+    definition: DraftWorkflowDefinition;
 
 }
 

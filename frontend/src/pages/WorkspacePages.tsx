@@ -136,52 +136,52 @@ export function DashboardPage() {
 }
 
 
-export function WorkflowsPage() {
+// export function WorkflowsPage() {
 
-    return (
+//     return (
 
-        <div className="workspace-page">
+//         <div className="workspace-page">
 
-            <header className="workspace-page-header">
+//             <header className="workspace-page-header">
 
-                <div>
+//                 <div>
 
-                    <h1>Workflows</h1>
+//                     <h1>Workflows</h1>
 
-                    <p>
-                        Manage your automated workflows.
-                    </p>
+//                     <p>
+//                         Manage your automated workflows.
+//                     </p>
 
-                </div>
+//                 </div>
 
-            </header>
+//             </header>
 
 
-            <section className="workspace-empty">
+//             <section className="workspace-empty">
 
-                <span className="workspace-empty-icon">
+//                 <span className="workspace-empty-icon">
 
-                    <GitBranch
-                        size={32}
-                        aria-hidden="true"
-                    />
+//                     <GitBranch
+//                         size={32}
+//                         aria-hidden="true"
+//                     />
 
-                </span>
+//                 </span>
 
-                <h2>Workflow management</h2>
+//                 <h2>Workflow management</h2>
 
-                <p>
-                    Workflow data will become available
-                    once account authentication is connected.
-                </p>
+//                 <p>
+//                     Workflow data will become available
+//                     once account authentication is connected.
+//                 </p>
 
-            </section>
+//             </section>
 
-        </div>
+//         </div>
 
-    );
+//     );
 
-}
+// }
 
 
 export function ExecutionsPage() {

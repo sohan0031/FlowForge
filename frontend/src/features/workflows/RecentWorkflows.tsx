@@ -495,9 +495,19 @@ export default function RecentWorkflows() {
 
                                             <h3 title={workflow.name}>
 
-                                                {workflow.name}
+    <Link
 
-                                            </h3>
+        to={`/workflows/${workflow.id}`}
+
+        className="workflow-name-link"
+
+    >
+
+        {workflow.name}
+
+    </Link>
+
+</h3>
 
                                             {workflow.description && (
 

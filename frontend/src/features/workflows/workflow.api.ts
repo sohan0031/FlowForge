@@ -13,16 +13,24 @@ import type {
 } from "../auth/auth.store.ts";
 
 import type {
-
     WorkflowSummary,
-
+    WorkflowDetail,
     WorkflowPage,
-
     WorkflowStatus,
-
-    ListWorkflowOptions
-
+    ListWorkflowOptions,
+    SaveWorkflowInput,
+    WorkflowValidationResult
 } from "./workflow.types.ts";
+
+import {
+
+    draftWorkflowDefinitionSchema,
+
+    saveWorkflowSchema,
+
+    workflowValidationResultSchema
+
+} from "./workflow.definition.ts";
 
 
 const UUID_PATTERN =
@@ -246,6 +254,164 @@ export function buildWorkflowListPath(
 
 // Authenticated workflow API factory.
 
+// Validate complete workflow details.
+
+export function decodeWorkflowDetail(
+    value: unknown
+): WorkflowDetail {
+
+    if (
+        !isRecord(value) ||
+
+        typeof value.ownerId !== "string" ||
+
+        !UUID_PATTERN.test(value.ownerId)
+    ) {
+
+        throw invalidApiResponse();
+
+    }
+
+
+    const summary = decodeWorkflowSummary(value);
+
+    const parsed =
+        draftWorkflowDefinitionSchema.safeParse(
+            value.definition
+        );
+
+    if (!parsed.success) {
+
+        throw invalidApiResponse();
+
+    }
+
+
+    return {
+
+        ...summary,
+
+        ownerId: value.ownerId,
+
+        definition: parsed.data
+
+    };
+
+}
+
+
+// Ensure the response belongs to the requested workflow.
+
+function decodeExpectedWorkflow(
+    value: unknown,
+    id: string
+): WorkflowDetail {
+
+    const workflow = decodeWorkflowDetail(value);
+
+    if (
+        workflow.id.toLowerCase() !== id.toLowerCase()
+    ) {
+
+        throw invalidApiResponse();
+
+    }
+
+    return workflow;
+
+}
+
+
+// Validate graph validation responses.
+
+export function decodeWorkflowValidationResult(
+    value: unknown
+): WorkflowValidationResult {
+
+    const parsed =
+        workflowValidationResultSchema.safeParse(
+            value
+        );
+
+    if (!parsed.success) {
+
+        throw invalidApiResponse();
+
+    }
+
+    return parsed.data;
+
+}
+
+
+// Build an individual workflow API path.
+
+function buildWorkflowPath(
+    id: string
+): string {
+
+    if (
+        typeof id !== "string" ||
+
+        !UUID_PATTERN.test(id)
+    ) {
+
+        throw new ApiError(
+
+            "Invalid workflow identifier.",
+
+            null,
+
+            "INVALID_WORKFLOW_ID"
+
+        );
+
+    }
+
+    return `/api/workflows/${id}`;
+
+}
+
+
+// Validate create and update request bodies.
+
+function parseSaveInput(
+    input: SaveWorkflowInput
+): SaveWorkflowInput {
+
+    const parsed = saveWorkflowSchema.safeParse(
+        input
+    );
+
+    if (!parsed.success) {
+
+        throw new ApiError(
+
+            "Invalid workflow fields.",
+
+            null,
+
+            "VALIDATION_ERROR",
+
+            parsed.error.issues.map(issue => ({
+
+                path:
+                    issue.path.map(String).join(".") || "$",
+
+                code: issue.code,
+
+                message: issue.message
+
+            }))
+
+        );
+
+    }
+
+    return parsed.data;
+
+}
+
 type WorkflowApiClient = Pick<
 
     AuthStore,
@@ -283,11 +449,153 @@ export function createWorkflowApi(
     }
 
 
-    return {
+    // Retrieve a complete workflow.
 
-        list
+async function get(
 
-    };
+    id: string,
+
+    signal?: AbortSignal
+
+): Promise<WorkflowDetail> {
+
+    return client.requestData(
+
+        buildWorkflowPath(id),
+
+        value => decodeExpectedWorkflow(value, id),
+
+        {
+            method: "GET",
+            signal
+        }
+
+    );
+
+}
+
+
+// Create a workflow.
+
+async function create(
+
+    input: SaveWorkflowInput,
+
+    signal?: AbortSignal
+
+): Promise<WorkflowDetail> {
+
+    return client.requestData(
+
+        "/api/workflows",
+
+        decodeWorkflowDetail,
+
+        {
+            method: "POST",
+            body: parseSaveInput(input),
+            signal
+        }
+
+    );
+
+}
+
+
+// Update the complete editable workflow.
+
+async function update(
+
+    id: string,
+
+    input: SaveWorkflowInput,
+
+    signal?: AbortSignal
+
+): Promise<WorkflowDetail> {
+
+    return client.requestData(
+
+        buildWorkflowPath(id),
+
+        value => decodeExpectedWorkflow(value, id),
+
+        {
+            method: "PUT",
+            body: parseSaveInput(input),
+            signal
+        }
+
+    );
+
+}
+
+
+// Delete a workflow.
+
+async function remove(
+
+    id: string,
+
+    signal?: AbortSignal
+
+): Promise<void> {
+
+    return client.requestNoContent(
+
+        buildWorkflowPath(id),
+
+        {
+            method: "DELETE",
+            signal
+        }
+
+    );
+
+}
+
+
+// Request backend execution-readiness validation.
+
+async function validate(
+
+    id: string,
+
+    signal?: AbortSignal
+
+): Promise<WorkflowValidationResult> {
+
+    return client.requestData(
+
+        `${buildWorkflowPath(id)}/validate`,
+
+        decodeWorkflowValidationResult,
+
+        {
+            method: "POST",
+            signal
+        }
+
+    );
+
+}
+
+
+return {
+
+    list,
+
+    get,
+
+    create,
+
+    update,
+
+    remove,
+
+    validate
+
+};
 
 }
 

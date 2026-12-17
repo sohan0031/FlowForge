@@ -16,22 +16,22 @@ import {
 } from "./features/auth/AuthGuards";
 
 import {
-
     DashboardPage,
-
-    WorkflowsPage,
-
     ExecutionsPage,
-
     NotFoundPage
-
 } from "./pages/WorkspacePages";
+
+import WorkflowsPage from "./pages/WorkflowsPage";
 
 import RegisterPage from "./pages/RegisterPage";
 
 import "./App.css";
 
 import LoginPage from "./pages/LoginPage";
+
+import CreateWorkflowPage from "./pages/CreateWorkflowPage";
+
+import WorkflowDetailsPage from "./pages/WorkflowDetailsPage";
 
 
 export default function App() {
@@ -79,6 +79,16 @@ export default function App() {
             <Route element={<RequireAuth />}>
 
                 <Route element={<WorkspaceLayout />}>
+
+                <Route
+    path="/workflows/new"
+    element={<CreateWorkflowPage />}
+/>
+
+<Route
+    path="/workflows/:workflowId"
+    element={<WorkflowDetailsPage />}
+/>
 
                     <Route
                         path="/dashboard"
