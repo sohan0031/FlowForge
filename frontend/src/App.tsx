@@ -17,7 +17,6 @@ import {
 
 import {
     DashboardPage,
-    ExecutionsPage,
     NotFoundPage
 } from "./pages/WorkspacePages";
 
@@ -32,6 +31,10 @@ import LoginPage from "./pages/LoginPage";
 import CreateWorkflowPage from "./pages/CreateWorkflowPage";
 
 import WorkflowDetailsPage from "./pages/WorkflowDetailsPage";
+
+import ExecutionHistoryPage from "./pages/ExecutionHistoryPage";
+
+import ExecutionDetailsPage from "./pages/ExecutionDetailsPage";
 
 
 export default function App() {
@@ -101,9 +104,14 @@ export default function App() {
                     />
 
                     <Route
-                        path="/executions"
-                        element={<ExecutionsPage />}
-                    />
+    path="/executions"
+    element={<ExecutionHistoryPage />}
+/>
+
+<Route
+    path="/executions/:executionId"
+    element={<ExecutionDetailsPage />}
+/>
 
                 </Route>
 
