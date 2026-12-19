@@ -175,135 +175,129 @@ function MetadataEditor({
     }
 
 
-    async function handleSubmit(
-        event: FormEvent<HTMLFormElement>
-    ): Promise<void> {
+   async function handleSubmit(
+    event: FormEvent<HTMLFormElement>
+): Promise<void> {
 
-        event.preventDefault();
+    event.preventDefault();
 
-        if (
-            controllerRef.current ||
-            !isDirty ||
-            conflicted
-        ) {
+    if (
+        controllerRef.current ||
+        !isDirty ||
+        conflicted
+    ) {
 
-            return;
+        return;
 
-        }
-
-
-        const validationErrors =
-            validateWorkflowMetadata(values);
-
-        setErrors(validationErrors);
-
-        setMessage(null);
-
-        if (
-            Object.keys(validationErrors).length > 0
-        ) {
-
-            setMessage(
-                "Please check the highlighted fields."
-            );
-
-            return;
-
-        }
+    }
 
 
-        const controller = new AbortController();
+    const validationErrors =
+        validateWorkflowMetadata(values);
 
-        controllerRef.current = controller;
+    setErrors(validationErrors);
 
-        setIsSubmitting(true);
+    setMessage(null);
 
+    if (
+        Object.keys(validationErrors).length > 0
+    ) {
 
-        try {
+        setMessage(
+            "Please check the highlighted fields."
+        );
 
-            const api = createWorkflowApi({
-                requestData,
-                requestNoContent
-            });
+        return;
 
-
-            // Retrieve the latest persisted graph
-            // before performing a full PUT update.
-
-            const latest = await api.get(
-                workflow.id,
-                controller.signal
-            );
-
-            controller.signal.throwIfAborted();
+    }
 
 
-            // Avoid overwriting changes made since
-            // this workflow was originally loaded.
+    const controller = new AbortController();
+
+    controllerRef.current = controller;
+
+    setIsSubmitting(true);
+
+
+    try {
+
+        const api = createWorkflowApi({
+
+            requestData,
+
+            requestNoContent
+
+        });
+
+
+        const updated = await api.update(
+
+            workflow.id,
+
+            {
+
+                ...normalized,
+
+                definition: workflow.definition,
+
+                expectedVersion: workflow.version
+
+            },
+
+            controller.signal
+
+        );
+
+
+        controller.signal.throwIfAborted();
+
+        onSaved(updated);
+
+
+    } catch (error) {
+
+        if (!controller.signal.aborted) {
 
             if (
-                latest.updatedAt !== workflow.updatedAt
+
+                error instanceof ApiError &&
+
+                error.status === 409 &&
+
+                error.code === "WORKFLOW_VERSION_CONFLICT"
+
             ) {
 
                 setConflicted(true);
 
-                setMessage(
-                    "This workflow has changed since you opened it. Reload before editing again."
-                );
-
-                return;
-
             }
 
 
-            const updated = await api.update(
+            const feedback =
+                getWorkflowFormFeedback(error);
 
-                workflow.id,
+            setErrors(feedback.fields);
 
-                {
-                    ...normalized,
+            setMessage(feedback.message);
 
-                    // Preserve every node and edge.
-                    definition: latest.definition
-                },
+        }
 
-                controller.signal
 
-            );
+    } finally {
 
-            controller.signal.throwIfAborted();
+        if (
+            controllerRef.current === controller
+        ) {
 
-            onSaved(updated);
+            controllerRef.current = null;
 
-        } catch (error) {
-
-            if (!controller.signal.aborted) {
-
-                const feedback =
-                    getWorkflowFormFeedback(error);
-
-                setErrors(feedback.fields);
-
-                setMessage(feedback.message);
-
-            }
-
-        } finally {
-
-            if (
-                controllerRef.current === controller
-            ) {
-
-                controllerRef.current = null;
-
-                setIsSubmitting(false);
-
-            }
+            setIsSubmitting(false);
 
         }
 
     }
 
+}
 
     return (
 
@@ -777,8 +771,8 @@ function WorkflowDetailsContent({
                     <MetadataEditor
 
                         key={
-                            `${state.workflow.id}:${state.workflow.updatedAt}`
-                        }
+    `${state.workflow.id}:${state.workflow.version}`
+}
 
                         workflow={state.workflow}
 
@@ -788,7 +782,7 @@ function WorkflowDetailsContent({
 
                     />
                     <WorkflowValidationPanel
-    key={`validation:${state.workflow.id}:${state.workflow.updatedAt}`}
+    key={`validation:${state.workflow.id}:${state.workflow.version}`}
     workflow={state.workflow}
 />
 <WorkflowDeletePanel

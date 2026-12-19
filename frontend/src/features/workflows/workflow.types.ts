@@ -15,7 +15,8 @@ export type {
 
     WorkflowValidationIssue,
 
-    WorkflowValidationResult
+    WorkflowValidationResult,
+    UpdateWorkflowInput 
 
 } from "./workflow.definition.ts";
 
@@ -45,6 +46,8 @@ export interface WorkflowDetail
     extends WorkflowSummary {
 
     ownerId: string;
+
+    version: number;
 
     definition: DraftWorkflowDefinition;
 

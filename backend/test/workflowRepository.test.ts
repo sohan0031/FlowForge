@@ -238,6 +238,7 @@ test("Creates and retrieves an owned workflow", async () => {
         );
 
         assert.ok(created.id);
+        assert.equal(created.version, 1);
 
         assert.equal(
             created.ownerId,
@@ -327,14 +328,11 @@ test("Prevents cross-owner workflow access", async () => {
         // User B cannot update the workflow.
 
         const updated = await repository.update(
-
-            userB.id,
-
-            workflow.id,
-
-            workflowData("Unauthorized Update")
-
-        );
+    userB.id,
+    workflow.id,
+    workflowData("Unauthorized Update"),
+    workflow.version
+);
 
         assert.equal(updated, null);
 
@@ -569,30 +567,27 @@ test("Updates workflows without modifying execution snapshots", async () => {
 
 
         const updated = await repository.update(
-
-            user.id,
-
-            workflow.id,
-
-            {
-
-                name: "Updated Workflow",
-
-                description: null,
-
-                definition: {
-                    nodes: [],
-                    edges: []
-                },
-
-                status: "DRAFT"
-
-            }
-
-        );
+    user.id,
+    workflow.id,
+    {
+        name: "Updated Workflow",
+        description: null,
+        definition: {
+            nodes: [],
+            edges: []
+        },
+        status: "DRAFT"
+    },
+    workflow.version
+);
 
 
         assert.ok(updated);
+
+        assert.equal(
+    updated.version,
+    workflow.version + 1
+);
 
         assert.equal(
             updated.name,
@@ -732,14 +727,11 @@ test("Soft-deletes workflows and preserves execution history", async () => {
         // Deleted workflow cannot be updated.
 
         const updated = await repository.update(
-
-            user.id,
-
-            workflow.id,
-
-            workflowData("Unexpected Update")
-
-        );
+    user.id,
+    workflow.id,
+    workflowData("Unexpected Update"),
+    workflow.version
+);
 
         assert.equal(updated, null);
 
@@ -816,5 +808,81 @@ test("Soft-deletes workflows and preserves execution history", async () => {
         );
 
     });
+
+});
+
+test("Only one concurrent update can win with the same workflow version", async () => {
+
+    const repository = new WorkflowRepository();
+
+    const owner = await createTestUser(prisma);
+
+    try {
+
+        const workflow = await repository.create(
+            owner.id,
+            workflowData("Original Workflow")
+        );
+
+
+        const results = await Promise.all([
+
+            repository.update(
+                owner.id,
+                workflow.id,
+                workflowData("Concurrent update A"),
+                workflow.version
+            ),
+
+            repository.update(
+                owner.id,
+                workflow.id,
+                workflowData("Concurrent update B"),
+                workflow.version
+            )
+
+        ]);
+
+
+        const winners = results.filter(
+            result => result !== null
+        );
+
+        const losers = results.filter(
+            result => result === null
+        );
+
+        assert.equal(winners.length, 1);
+        assert.equal(losers.length, 1);
+
+
+        const winner = winners[0]!;
+
+        assert.equal(
+            winner.version,
+            workflow.version + 1
+        );
+
+
+        const stored = await repository.findById(
+            owner.id,
+            workflow.id
+        );
+
+        assert.deepEqual(stored, winner);
+
+    } finally {
+
+        // Remove only the records created by this test.
+
+        await prisma.workflow.deleteMany({
+            where: { ownerId: owner.id }
+        });
+
+        await prisma.user.delete({
+            where: { id: owner.id }
+        });
+
+    }
 
 });

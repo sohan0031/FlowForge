@@ -44,7 +44,7 @@ const draftInput = { name: "Draft Workflow", definition: { nodes: [], edges: [] 
 function fixture(id: string, ownerId: string): WorkflowDetail {
     return {
         id, ownerId, name: "Existing Workflow", description: null,
-        definition: structuredClone(readyDefinition), status: "READY",
+        definition: structuredClone(readyDefinition), status: "READY",version: 1,
         createdAt: new Date(TIME), updatedAt: new Date(TIME)
     };
 }
@@ -83,14 +83,27 @@ const repository: Pick<WorkflowRepository, "create" | "findById" | "list" | "upd
                 ({ id, name, description, status, createdAt, updatedAt }));
         return { items, nextCursor: null };
     },
-    async update(ownerId, id, data) {
-        calls++;
-        const row = owned(ownerId, id);
-        if (!row) return null;
-        const updated = { ...row, ...data };
-        rows.set(id, updated);
-        return updated;
-    },
+    async update(ownerId, id, data, expectedVersion) {
+
+    calls++;
+
+    const row = owned(ownerId, id);
+
+    if (!row || row.version !== expectedVersion) {
+        return null;
+    }
+
+    const updated = {
+        ...row,
+        ...data,
+        version: row.version + 1
+    };
+
+    rows.set(id, updated);
+
+    return updated;
+
+},
     async softDelete(ownerId, id) {
         calls++;
         // Simulate visibility after soft deletion; real retention is tested in the DB suite.
@@ -234,7 +247,10 @@ test("Cross-owner access and missing resources receive consistent 404 responses"
     const path = `${PATH}/${WORKFLOW_ID}`;
     const requests = [
         request("GET", path, "test-owner-b"),
-        request("PUT", path, "test-owner-b", draftInput),
+        request("PUT", path, "test-owner-b", {
+    ...draftInput,
+    expectedVersion: 1
+}),
         request("DELETE", path, "test-owner-b"),
         request("POST", `${path}/validate`, "test-owner-b"),
         request("GET", `${PATH}/${MISSING_ID}`)
@@ -247,7 +263,16 @@ test("Cross-owner access and missing resources receive consistent 404 responses"
 });
 
 test("PUT replaces editable fields and recalculates readiness", async () => {
-    const response = await request("PUT", `${PATH}/${WORKFLOW_ID}`, "test-owner-a", draftInput);
+    const response = await request(
+    "PUT",
+    `${PATH}/${WORKFLOW_ID}`,
+    "test-owner-a",
+    {
+        ...draftInput,
+        expectedVersion: 1
+    }
+);
+    
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.success, true);
@@ -255,6 +280,7 @@ test("PUT replaces editable fields and recalculates readiness", async () => {
     assert.equal(body.data.name, draftInput.name);
     assert.equal(body.data.status, "DRAFT");
     assert.deepEqual(body.data.definition, draftInput.definition);
+    assert.equal(body.data.version, 2);
 });
 
 test("POST validate reports both ready and incomplete graphs without mutating them", async () => {
@@ -286,7 +312,7 @@ test("Invalid bodies, IDs and queries are rejected before repository access", as
     const requests = [
         request("POST", PATH, "test-owner-a", { ...readyInput, ownerId: OWNER_B }),
         request("POST", PATH, "test-owner-a", { ...readyInput, status: "READY" }),
-        request("PUT", `${PATH}/${WORKFLOW_ID}`, "test-owner-a", { name: "Missing definition" }),
+        request("PUT", `${PATH}/${WORKFLOW_ID}`, "test-owner-a", { name: "Missing definition", expectedVersion: 1 }),
         request("GET", `${PATH}/invalid-id`),
         request("GET", `${PATH}?limit=101`),
         request("GET", `${PATH}?ownerId=${OWNER_B}`)
@@ -312,4 +338,63 @@ test("Unexpected asynchronous failures return a safe 500 response", async () => 
     failRead = true;
     const body = await expectError(await request("GET", `${PATH}/${WORKFLOW_ID}`), 500, "INTERNAL_SERVER_ERROR");
     assert.deepEqual(body, { success: false, code: "INTERNAL_SERVER_ERROR", message: "Internal server error" });
+});
+
+test("PUT rejects a stale version without overwriting the latest workflow", async () => {
+
+    const path = `${PATH}/${WORKFLOW_ID}`;
+
+    const saved = await request(
+        "PUT",
+        path,
+        "test-owner-a",
+        {
+            ...draftInput,
+            expectedVersion: 1
+        }
+    );
+
+    assert.equal(saved.status, 200);
+
+    const latest = await saved.json();
+
+    assert.equal(latest.data.version, 2);
+
+
+    await expectError(
+        await request(
+            "PUT",
+            path,
+            "test-owner-a",
+            {
+                ...readyInput,
+                expectedVersion: 1
+            }
+        ),
+        409,
+        "WORKFLOW_VERSION_CONFLICT"
+    );
+
+
+    const fetched = await request("GET", path);
+
+    assert.equal(fetched.status, 200);
+
+    assert.deepEqual(
+        await fetched.json(),
+        latest
+    );
+
+
+    await expectError(
+        await request(
+            "PUT",
+            path,
+            "test-owner-a",
+            readyInput
+        ),
+        400,
+        "VALIDATION_ERROR"
+    );
+
 });

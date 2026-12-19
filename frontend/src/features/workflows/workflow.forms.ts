@@ -150,6 +150,17 @@ export function getWorkflowFormFeedback(
                 fields
             };
 
+        case "WORKFLOW_VERSION_CONFLICT":
+
+    return {
+
+        message:
+            "This workflow has changed since you opened it. Reload to view the latest version. Reloading will discard your unsaved edits.",
+
+        fields
+
+    };
+
 
         case "WORKFLOW_NOT_FOUND":
 

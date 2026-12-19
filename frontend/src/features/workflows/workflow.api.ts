@@ -1,11 +1,9 @@
+import type { ZodType } from "zod";
+
 import {
-
     ApiError,
-
     isRecord,
-
     invalidApiResponse
-
 } from "../../services/api.ts";
 
 import type {
@@ -19,17 +17,15 @@ import type {
     WorkflowStatus,
     ListWorkflowOptions,
     SaveWorkflowInput,
+    UpdateWorkflowInput,
     WorkflowValidationResult
 } from "./workflow.types.ts";
 
 import {
-
     draftWorkflowDefinitionSchema,
-
     saveWorkflowSchema,
-
+    updateWorkflowSchema,
     workflowValidationResultSchema
-
 } from "./workflow.definition.ts";
 
 
@@ -265,7 +261,15 @@ export function decodeWorkflowDetail(
 
         typeof value.ownerId !== "string" ||
 
-        !UUID_PATTERN.test(value.ownerId)
+        !UUID_PATTERN.test(value.ownerId) ||
+
+        typeof value.version !== "number" ||
+
+        !Number.isInteger(value.version) ||
+
+        value.version < 1 ||
+
+        value.version > 2_147_483_647
     ) {
 
         throw invalidApiResponse();
@@ -292,6 +296,8 @@ export function decodeWorkflowDetail(
         ...summary,
 
         ownerId: value.ownerId,
+
+        version: value.version,
 
         definition: parsed.data
 
@@ -375,13 +381,12 @@ function buildWorkflowPath(
 
 // Validate create and update request bodies.
 
-function parseSaveInput(
-    input: SaveWorkflowInput
-): SaveWorkflowInput {
+function parseWorkflowInput<T>(
+    schema: ZodType<T>,
+    input: unknown
+): T {
 
-    const parsed = saveWorkflowSchema.safeParse(
-        input
-    );
+    const parsed = schema.safeParse(input);
 
     if (!parsed.success) {
 
@@ -493,7 +498,10 @@ async function create(
 
         {
             method: "POST",
-            body: parseSaveInput(input),
+            body: parseWorkflowInput(
+    saveWorkflowSchema,
+    input
+),
             signal
         }
 
@@ -508,22 +516,49 @@ async function update(
 
     id: string,
 
-    input: SaveWorkflowInput,
+    input: UpdateWorkflowInput,
 
     signal?: AbortSignal
 
 ): Promise<WorkflowDetail> {
 
+    const path = buildWorkflowPath(id);
+
+    const body = parseWorkflowInput(
+        updateWorkflowSchema,
+        input
+    );
+
+
     return client.requestData(
 
-        buildWorkflowPath(id),
+        path,
 
-        value => decodeExpectedWorkflow(value, id),
+        value => {
+
+            const workflow =
+                decodeExpectedWorkflow(value, id);
+
+            if (
+                workflow.version !== body.expectedVersion + 1
+            ) {
+
+                throw invalidApiResponse();
+
+            }
+
+            return workflow;
+
+        },
 
         {
+
             method: "PUT",
-            body: parseSaveInput(input),
+
+            body,
+
             signal
+
         }
 
     );

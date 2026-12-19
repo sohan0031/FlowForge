@@ -308,3 +308,30 @@ test("Rejects malformed Unicode and accepts valid multilingual text", () => {
     );
 
 });
+
+test("Maps workflow version conflicts to safe reload feedback", () => {
+
+    const feedback = getWorkflowFormFeedback(
+
+        new ApiError(
+
+            "Workflow has changed.",
+
+            409,
+
+            "WORKFLOW_VERSION_CONFLICT"
+
+        )
+
+    );
+
+    assert.deepEqual(feedback.fields, {});
+
+    assert.match(feedback.message, /reload/i);
+
+    assert.match(
+        feedback.message,
+        /discard your unsaved edits/i
+    );
+
+});

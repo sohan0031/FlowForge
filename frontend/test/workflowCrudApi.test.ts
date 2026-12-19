@@ -12,7 +12,8 @@ import {
 import type {
     WorkflowDetail,
     DraftWorkflowDefinition,
-    SaveWorkflowInput
+    SaveWorkflowInput,
+    UpdateWorkflowInput
 } from "../src/features/workflows/workflow.types.ts";
 
 import { saveWorkflowSchema } from
@@ -140,7 +141,8 @@ const READY_WORKFLOW: WorkflowDetail = {
 
     createdAt: "2026-01-01T10:00:00.000Z",
 
-    updatedAt: "2026-01-01T10:00:00.000Z"
+    updatedAt: "2026-01-01T10:00:00.000Z",
+    version: 1
 
 };
 
@@ -372,10 +374,11 @@ test(
 
             ...READY_WORKFLOW,
 
-            name: "Updated Product Monitor"
+            name: "Updated Product Monitor",
+
+            version: 2
 
         };
-
 
         const api = createWorkflowApi(
 
@@ -390,9 +393,15 @@ test(
                     JSON.parse(String(options?.body)),
 
                     {
+
                         name: updated.name,
+
                         description: updated.description,
-                        definition: DEFINITION
+
+                        definition: DEFINITION,
+
+                        expectedVersion: READY_WORKFLOW.version
+
                     }
 
                 );
@@ -409,9 +418,15 @@ test(
             WORKFLOW_ID,
 
             {
+
                 name: updated.name,
+
                 description: updated.description,
-                definition: DEFINITION
+
+                definition: DEFINITION,
+
+                expectedVersion: READY_WORKFLOW.version
+
             }
 
         );
@@ -425,7 +440,6 @@ test(
 
     }
 );
-
 
 // TEST 5
 
@@ -742,7 +756,10 @@ test(
         );
 
         await assert.rejects(
-            api.update("invalid-id", validInput),
+            api.update("invalid-id", {
+    ...validInput,
+    expectedVersion: 1
+}),
             invalidIdError
         );
 
@@ -867,13 +884,22 @@ test(
         );
 
         await assert.rejects(
-            api.update(WORKFLOW_ID, {
-                name: READY_WORKFLOW.name,
-                description: READY_WORKFLOW.description,
-                definition: DEFINITION
-            }),
-            expectedError
-        );
+
+    api.update(WORKFLOW_ID, {
+
+        name: READY_WORKFLOW.name,
+
+        description: READY_WORKFLOW.description,
+
+        definition: DEFINITION,
+
+        expectedVersion: 1
+
+    }),
+
+    expectedError
+
+);
 
         await assert.rejects(
             api.remove(WORKFLOW_ID),
@@ -997,14 +1023,17 @@ test("Rejects invalid workflow text before network requests", async () => {
 
             await assert.rejects(
 
-                api.update(WORKFLOW_ID, input),
+    api.update(WORKFLOW_ID, {
+        ...input,
+        expectedVersion: 1
+    }),
 
-                {
-                    name: "ApiError",
-                    code: "VALIDATION_ERROR"
-                }
+    {
+        name: "ApiError",
+        code: "VALIDATION_ERROR"
+    }
 
-            );
+);
 
         }
 
@@ -1030,6 +1059,185 @@ test("Accepts valid multilingual text and emoji in workflow fields", () => {
 
             input
 
+        );
+
+    }
+
+});
+
+const VERSIONED_UPDATE: UpdateWorkflowInput = {
+
+    name: READY_WORKFLOW.name,
+
+    description: READY_WORKFLOW.description,
+
+    definition: DEFINITION,
+
+    expectedVersion: 1
+
+};
+
+
+test("Rejects missing or invalid versions in workflow details", async () => {
+
+    for (const version of [
+
+        undefined,
+        null,
+        0,
+        -1,
+        1.5,
+        "1",
+        2_147_483_648
+
+    ]) {
+
+        const api = createWorkflowApi(
+
+            createApiClient(async () =>
+
+                successResponse({
+                    ...READY_WORKFLOW,
+                    version
+                })
+
+            )
+
+        );
+
+        await assert.rejects(
+            api.get(WORKFLOW_ID),
+            {
+                name: "ApiError",
+                code: "INVALID_RESPONSE"
+            }
+        );
+
+    }
+
+});
+
+
+test("Rejects invalid update versions before network access", async () => {
+
+    let calls = 0;
+
+    const api = createWorkflowApi(
+
+        createApiClient(async () => {
+
+            calls++;
+
+            return successResponse(READY_WORKFLOW);
+
+        })
+
+    );
+
+    for (const expectedVersion of [
+
+        undefined,
+        null,
+        0,
+        -1,
+        1.5,
+        "1",
+        2_147_483_647
+
+    ]) {
+
+        const input = {
+
+            ...VERSIONED_UPDATE,
+
+            expectedVersion
+
+        } as unknown as UpdateWorkflowInput;
+
+        await assert.rejects(
+            api.update(WORKFLOW_ID, input),
+            {
+                name: "ApiError",
+                code: "VALIDATION_ERROR"
+            }
+        );
+
+    }
+
+    await assert.rejects(
+        api.create(VERSIONED_UPDATE),
+        {
+            name: "ApiError",
+            code: "VALIDATION_ERROR"
+        }
+    );
+
+    assert.equal(calls, 0);
+
+});
+
+
+test("Preserves version conflict errors without retrying updates", async () => {
+
+    let calls = 0;
+
+    const api = createWorkflowApi(
+
+        createApiClient(async () => {
+
+            calls++;
+
+            return jsonResponse({
+
+                success: false,
+
+                code: "WORKFLOW_VERSION_CONFLICT",
+
+                message: "Workflow has changed."
+
+            }, 409);
+
+        })
+
+    );
+
+    await assert.rejects(
+        api.update(WORKFLOW_ID, VERSIONED_UPDATE),
+        {
+            name: "ApiError",
+            status: 409,
+            code: "WORKFLOW_VERSION_CONFLICT"
+        }
+    );
+
+    assert.equal(calls, 1);
+
+});
+
+
+test("Rejects update responses with unexpected versions", async () => {
+
+    for (const version of [1, 3]) {
+
+        const api = createWorkflowApi(
+
+            createApiClient(async () =>
+
+                successResponse({
+                    ...READY_WORKFLOW,
+                    version
+                })
+
+            )
+
+        );
+
+        await assert.rejects(
+            api.update(WORKFLOW_ID, VERSIONED_UPDATE),
+            {
+                name: "ApiError",
+                code: "INVALID_RESPONSE"
+            }
         );
 
     }

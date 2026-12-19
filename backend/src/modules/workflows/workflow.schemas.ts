@@ -483,7 +483,16 @@ export const createWorkflowSchema =
 // Name and definition remain required.
 
 export const updateWorkflowSchema =
-    z.strictObject(editableWorkflowShape);
+    z.strictObject({
+
+        ...editableWorkflowShape,
+
+        expectedVersion: z.number()
+            .int()
+            .min(1)
+            .max(2_147_483_646)
+
+    });
 
 export const listWorkflowsQuerySchema =
     paginationQuerySchema.extend({

@@ -286,6 +286,7 @@ test("Integrates workflow and execution APIs with PostgreSQL", async () => {
                 assert.equal(createdBody.success, true);
                 assert.equal(createdBody.data.status, "DRAFT");
                 assert.equal(createdBody.data.ownerId, owner.id);
+                assert.equal(createdBody.data.version, 1);
 
                 const workflowId: string = createdBody.data.id;
 
@@ -352,14 +353,13 @@ for (const body of invalidTextBodies) {
 
 
     const rejectedUpdate = await request(
-
-        workflowPath,
-
-        "PUT",
-
-        body
-
-    );
+    workflowPath,
+    "PUT",
+    {
+        ...body,
+        expectedVersion: 1
+    }
+);
 
     assert.equal(rejectedUpdate.status, 400);
 
@@ -381,6 +381,8 @@ assert.equal(
     unchangedBody.data.name,
     "Integration Workflow"
 );
+
+assert.equal(unchangedBody.data.version, 1);
 
 assert.deepEqual(
 
@@ -412,19 +414,42 @@ assert.deepEqual(
                 // 4. Update workflow to READY.
 
                 const updated = await request(
-                    workflowPath,
-                    "PUT",
-                    {
-                        name: "Integration Workflow",
-                        definition
-                    }
-                );
+    workflowPath,
+    "PUT",
+    {
+        name: "Integration Workflow",
+        definition,
+        expectedVersion: 1
+    }
+);
 
                 assert.equal(updated.status, 200);
 
                 const updatedBody = await updated.json();
 
                 assert.equal(updatedBody.data.status, "READY");
+
+                assert.equal(updatedBody.data.version, 2);
+
+const stale = await request(
+    workflowPath,
+    "PUT",
+    {
+        name: "Stale overwrite",
+        definition: {
+            nodes: [],
+            edges: []
+        },
+        expectedVersion: 1
+    }
+);
+
+assert.equal(stale.status, 409);
+
+assert.equal(
+    (await stale.json()).code,
+    "WORKFLOW_VERSION_CONFLICT"
+);
 
                 const valid = await request(
                     `${workflowPath}/validate`,
@@ -450,6 +475,10 @@ assert.deepEqual(
 
                 assert.equal(stored.ownerId, owner.id);
                 assert.equal(stored.status, "READY");
+
+                assert.equal(stored.name, "Integration Workflow");
+
+assert.equal(stored.version, 2);
                 assert.deepEqual(stored.definition, definition);
 
 

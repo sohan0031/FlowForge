@@ -760,9 +760,10 @@ test(
                         ...(method === "PUT"
                             ? {
                                 body: {
-                                    name: "Unauthorized change",
-                                    definition
-                                }
+    name: "Unauthorized change",
+    definition,
+    expectedVersion: 1
+}
                             }
                             : {})
                     }

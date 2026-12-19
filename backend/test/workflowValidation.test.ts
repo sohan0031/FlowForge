@@ -550,7 +550,10 @@ test("Validates database-compatible text in every editable workflow field", () =
             );
 
             assert.equal(
-                updateWorkflowSchema.safeParse(input).success,
+                updateWorkflowSchema.safeParse({
+    ...input,
+    expectedVersion: 1
+}).success,
                 expected
             );
 
@@ -573,5 +576,53 @@ test("Validates database-compatible text in every editable workflow field", () =
         }
 
     }
+
+});
+
+test("Requires a valid incrementable version for workflow updates", () => {
+
+    const input = {
+        name: "Versioned Workflow",
+        definition: { nodes: [], edges: [] }
+    };
+
+    assert.equal(
+        updateWorkflowSchema.safeParse(input).success,
+        false
+    );
+
+    for (const expectedVersion of [
+        null, 0, -1, 1.5, "1", 2_147_483_647
+    ]) {
+
+        assert.equal(
+            updateWorkflowSchema.safeParse({
+                ...input,
+                expectedVersion
+            }).success,
+            false
+        );
+
+    }
+
+    for (const expectedVersion of [1, 2_147_483_646]) {
+
+        assert.equal(
+            updateWorkflowSchema.safeParse({
+                ...input,
+                expectedVersion
+            }).success,
+            true
+        );
+
+    }
+
+    assert.equal(
+        createWorkflowSchema.safeParse({
+            ...input,
+            expectedVersion: 1
+        }).success,
+        false
+    );
 
 });

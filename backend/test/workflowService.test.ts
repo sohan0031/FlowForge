@@ -143,7 +143,8 @@ function makeDetail(
         status: "READY"
     },
 
-    workflowId: string = WORKFLOW_ID
+    workflowId: string = WORKFLOW_ID,
+version: number = 1
 
 ): WorkflowDetail {
 
@@ -160,6 +161,8 @@ function makeDetail(
         definition: data.definition,
 
         status: data.status,
+
+        version,
 
         createdAt: new Date(TIMESTAMP),
 
@@ -551,7 +554,7 @@ test("Rejects malformed workflow IDs before repository access", async () => {
         service.update(
             OWNER_ID,
             invalidId,
-            readyInput()
+            { ...readyInput(), expectedVersion: 1 }
         ),
 
         expectedError
@@ -629,7 +632,7 @@ test("Returns consistent not-found errors for inaccessible workflows", async () 
         service.update(
             OTHER_OWNER_ID,
             WORKFLOW_ID,
-            readyInput()
+            { ...readyInput(), expectedVersion: 1 }
         ),
 
         expectedError
@@ -669,12 +672,13 @@ test("Recalculates workflow readiness during updates", async () => {
 
     const repository = createRepository({
 
-        async update(ownerId, workflowId, data) {
+        async update(ownerId, workflowId, data, expectedVersion) {
 
             return makeDetail(
                 ownerId,
                 data,
-                workflowId
+                workflowId,
+                expectedVersion + 1
             );
 
         }
@@ -683,64 +687,44 @@ test("Recalculates workflow readiness during updates", async () => {
 
     const service = new WorkflowService(repository);
 
-
-    // Update with a complete executable definition.
-
     const ready = await service.update(
-
         OWNER_ID,
-
         WORKFLOW_ID,
-
-        readyInput()
-
+        {
+            ...readyInput(),
+            expectedVersion: 1
+        }
     );
 
-    assert.equal(
-        ready.status,
-        "READY"
-    );
+    assert.equal(ready.version, 2);
+    assert.equal(ready.status, "READY");
 
-
-    // Replace the definition with an incomplete draft.
 
     const draft = await service.update(
-
         OWNER_ID,
-
         WORKFLOW_ID,
-
-        draftInput()
-
+        {
+            ...draftInput(),
+            expectedVersion: ready.version
+        }
     );
 
-    assert.equal(
-        draft.status,
-        "DRAFT"
-    );
+    assert.equal(draft.version, 3);
+    assert.equal(draft.status, "DRAFT");
+    assert.equal(draft.description, null);
 
-    assert.equal(
-        draft.description,
-        null
-    );
-
-
-    // Restore a complete executable definition.
 
     const restored = await service.update(
-
         OWNER_ID,
-
         WORKFLOW_ID,
-
-        readyInput()
-
+        {
+            ...readyInput(),
+            expectedVersion: draft.version
+        }
     );
 
-    assert.equal(
-        restored.status,
-        "READY"
-    );
+    assert.equal(restored.version, 4);
+    assert.equal(restored.status, "READY");
 
     assert.equal(
         repository.update.mock.callCount(),
@@ -749,21 +733,12 @@ test("Recalculates workflow readiness during updates", async () => {
 
     const savedStatuses =
         repository.update.mock.calls.map(
-
-            (call) => call.arguments[2].status
-
+            call => call.arguments[2].status
         );
 
     assert.deepEqual(
-
         savedStatuses,
-
-        [
-            "READY",
-            "DRAFT",
-            "READY"
-        ]
-
+        ["READY", "DRAFT", "READY"]
     );
 
 });
@@ -780,31 +755,30 @@ test("Rejects invalid PUT requests before persistence", async () => {
     const service = new WorkflowService(repository);
 
     const invalidRequests = [
-
-        {
-            name: "Missing Definition"
-        },
-
-        {
-            definition: readyDefinition()
-        },
-
-        {
-            ...readyInput(),
-            ownerId: OTHER_OWNER_ID
-        },
-
-        {
-            ...readyInput(),
-            status: "DRAFT"
-        },
-
-        {
-            ...readyInput(),
-            deletedAt: null
-        }
-
-    ];
+    {
+        name: "Missing Definition",
+        expectedVersion: 1
+    },
+    {
+        definition: readyDefinition(),
+        expectedVersion: 1
+    },
+    {
+        ...readyInput(),
+        expectedVersion: 1,
+        ownerId: OTHER_OWNER_ID
+    },
+    {
+        ...readyInput(),
+        expectedVersion: 1,
+        status: "DRAFT"
+    },
+    {
+        ...readyInput(),
+        expectedVersion: 1,
+        deletedAt: null
+    }
+];
 
     for (const input of invalidRequests) {
 
@@ -1392,6 +1366,55 @@ test("Rejects invalid list queries before repository access", async () => {
     assert.equal(
         repository.list.mock.callCount(),
         0
+    );
+
+});
+
+test("Returns a version conflict when an owned workflow fails the atomic update", async () => {
+
+    const repository = createRepository({
+
+        async findById() {
+            return makeDetail(
+                OWNER_ID,
+                undefined,
+                WORKFLOW_ID,
+                2
+            );
+        }
+
+    });
+
+    const service = new WorkflowService(repository);
+
+    await assert.rejects(
+        service.update(
+            OWNER_ID,
+            WORKFLOW_ID,
+            {
+                ...readyInput(),
+                expectedVersion: 1
+            }
+        ),
+        matchesAppError(
+            409,
+            "WORKFLOW_VERSION_CONFLICT"
+        )
+    );
+
+    assert.equal(
+        repository.update.mock.callCount(),
+        1
+    );
+
+    assert.equal(
+        repository.update.mock.calls[0]?.arguments[3],
+        1
+    );
+
+    assert.deepEqual(
+        repository.findById.mock.calls[0]?.arguments,
+        [OWNER_ID, WORKFLOW_ID]
     );
 
 });

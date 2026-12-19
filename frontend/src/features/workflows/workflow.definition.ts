@@ -294,6 +294,16 @@ export const saveWorkflowSchema = z.strictObject({
 
 });
 
+export const updateWorkflowSchema =
+    saveWorkflowSchema.extend({
+
+        expectedVersion: z.number()
+            .int()
+            .min(1)
+            .max(2_147_483_646)
+
+    });
+
 
 // Backend workflow validation response.
 
@@ -337,6 +347,9 @@ export type DraftWorkflowDefinition =
 
 export type SaveWorkflowInput =
     z.infer<typeof saveWorkflowSchema>;
+
+export type UpdateWorkflowInput =
+    z.infer<typeof updateWorkflowSchema>;
 
 export type WorkflowValidationIssue =
     z.infer<typeof workflowValidationIssueSchema>;

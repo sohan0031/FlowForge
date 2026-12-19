@@ -250,41 +250,58 @@ export class WorkflowService {
     // ======================================
 
     async update(
-        ownerId: string,
-        workflowId: string,
-        input: unknown
-    ): Promise<WorkflowDetail> {
+    ownerId: string,
+    workflowId: string,
+    input: unknown
+): Promise<WorkflowDetail> {
 
-        const id = parseRequest(
-            resourceIdSchema,
-            workflowId
+    const id = parseRequest(
+        resourceIdSchema,
+        workflowId
+    );
+
+    const request = parseRequest(
+        updateWorkflowSchema,
+        input
+    );
+
+    const data = prepareWorkflowData(
+        request
+    );
+
+    const workflow =
+        await this.repository.update(
+            ownerId,
+            id,
+            data,
+            request.expectedVersion
         );
 
-        const request = parseRequest(
-            updateWorkflowSchema,
-            input
-        );
+    if (!workflow) {
 
-        const data = prepareWorkflowData(
-            request
-        );
-
-        const workflow =
-            await this.repository.update(
+        const current =
+            await this.repository.findById(
                 ownerId,
-                id,
-                data
+                id
             );
 
-        if (!workflow) {
+        if (!current) {
 
             throw workflowNotFound();
 
         }
 
-        return workflow;
+        throw new AppError(
+            409,
+            "WORKFLOW_VERSION_CONFLICT",
+            "Workflow has changed. Reload it before saving again."
+        );
 
     }
+
+    return workflow;
+
+}
 
 
     // ======================================

@@ -79,8 +79,8 @@ const workflowDetailSelect = {
     ...workflowSummarySelect,
 
     ownerId: true,
-
-    definition: true
+    definition: true,
+    version: true
 
 } as const satisfies Prisma.WorkflowSelect;
 
@@ -313,44 +313,44 @@ export class WorkflowRepository {
     // ======================================
 
     async update(
-        ownerId: string,
-        workflowId: string,
-        data: SaveWorkflowData
-    ): Promise<WorkflowDetail | null> {
+    ownerId: string,
+    workflowId: string,
+    data: SaveWorkflowData,
+    expectedVersion: number
+): Promise<WorkflowDetail | null> {
 
-        const records =
-            await this.db.workflow.updateManyAndReturn({
+    const records =
+        await this.db.workflow.updateManyAndReturn({
 
-                where: {
+            where: {
 
-                    id: workflowId,
+                id: workflowId,
+                ownerId,
+                deletedAt: null,
+                version: expectedVersion
 
-                    ownerId,
+            },
 
-                    deletedAt: null
+            data: {
 
-                },
+                name: data.name,
+                description: data.description,
+                definition: data.definition,
+                status: data.status,
 
-                data: {
+                version: {
+                    increment: 1
+                }
 
-                    name: data.name,
+            },
 
-                    description: data.description,
+            select: workflowDetailSelect
 
-                    definition: data.definition,
+        });
 
-                    status: data.status
+    return records[0] ?? null;
 
-                },
-
-                select: workflowDetailSelect
-
-            });
-
-
-        return records[0] ?? null;
-
-    }
+}
 
 
     // ======================================
