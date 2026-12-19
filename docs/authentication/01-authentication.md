@@ -169,13 +169,25 @@ the test suite completes.
 
 ## Current Limitations and Deployment Considerations
 
-- Refresh tokens are not currently implemented.
-- Immediate access-token revocation is not implemented.
-- Rate-limiter state is not shared across backend replicas.
-- Reverse-proxy configuration must be reviewed before deployment.
-- Production secrets must be managed securely outside Git.
-- Public deployment requires HTTPS.
-- Frontend authentication integration remains to be implemented.
+Frontend registration, login, protected routes, and
+logout are implemented.
 
-These items will be revisited during frontend integration,
-security hardening, and deployment.
+The access token is currently stored in memory.
+Refreshing the page clears the session and requires
+the user to sign in again.
+
+### Module 15 Security Hardening
+
+Before public deployment, implement and verify:
+
+- Secure HttpOnly refresh-token cookies.
+- Automatic session restoration.
+- Refresh-token rotation and revocation.
+- Appropriate cookie, CSRF, and HTTPS protections.
+- Session expiration and secure logout.
+- Deployment-aware authentication rate limiting.
+- Reverse-proxy configuration.
+- Secure production secret management.
+
+These session-restoration features are planned and
+are not part of the current implementation.

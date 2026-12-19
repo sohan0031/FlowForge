@@ -1,199 +1,137 @@
 # FlowForge
 
-### Visual Workflow Automation & Durable Execution Engine
+### Visual Workflow Automation & Execution Engine
 
-FlowForge is a full-stack workflow automation platform designed to allow users to visually create, configure, execute, and monitor automated workflows.
+FlowForge is a full-stack workflow automation platform being developed around a custom graph-based execution engine, persistent execution history, and reliable background processing.
 
-The project is being developed around a custom graph-based execution engine, with conditional branching, persistent execution history, background processing, and failure recovery as core architectural objectives.
+## Current Status
 
----
+Modules 1–8 are implemented, including workflow management,
+authentication, execution history interfaces, and optimistic
+concurrency control.
+
+The visual workflow editor, execution engine, background
+workers, and cloud deployment are upcoming milestones.
+
+## Implemented Features
+
+- User registration, login, and JWT authentication.
+- Password hashing, common-password screening, and rate limiting.
+- Protected routes and resource-level authorization.
+- Responsive React dashboard.
+- Workflow creation, retrieval, editing, and soft deletion.
+- Cursor pagination and status filtering.
+- Strongly typed workflow definitions and DAG validation.
+- Automatic workflow readiness calculation.
+- PostgreSQL persistence with Prisma migrations.
+- Atomic optimistic concurrency control.
+- Frontend version-conflict handling.
+- Execution history and node-level result inspection.
+- Historical workflow snapshot preservation.
+- Centralized error handling and request validation.
+- Automated backend, database, frontend, and UI tests.
+
+Execution history currently displays existing records.
+The execution engine is not yet implemented.
 
 ## Technology Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React.js, TypeScript, Vite |
-| Backend | Node.js, Express.js, TypeScript |
+| Frontend | React, TypeScript, Vite |
+| Backend | Node.js, Express, TypeScript |
 | Database | PostgreSQL |
 | ORM | Prisma |
-| Testing | Node.js Test Runner |
-| Version Control | Git, GitHub |
-| Runtime Validation | Zod |
+| Validation | Zod |
+| Authentication | JWT |
+| Testing | Node.js Test Runner, Vitest, React Testing Library |
+| Version control | Git, GitHub |
 
-**Planned Technologies:** React Flow, Redis, BullMQ, Docker, and GitHub Actions.
-
----
-
-## Current Implementation
-
-- Modular frontend and backend foundation
-- REST API health endpoint
-- Frontend-backend communication
-- Environment configuration and validation
-- Centralized error handling
-- HTTP request logging
-- Automated API integration tests
-- PostgreSQL and Prisma integration
-- Database connection pooling
-- Database connectivity verification
-- Software Requirements Specification (SRS)
-- Comprehensive system design documentation
-- Version-controlled database migrations and seed data
-- Graceful backend startup and shutdown
-- Strongly typed workflow and node schemas
-- Graph validation using three-color DFS
-- Draft and executable workflow validation
-- Owner-scoped workflow CRUD operations
-- Workflow and execution history cursor pagination
-- Automatic workflow readiness calculation
-- Soft deletion and historical snapshot preservation
-- Workflow management REST API components
-- Execution history REST API components
-- Centralized structured API error responses
-- 84 automated test cases across application and database suites
-- Workflow CRUD APIs and graph validation
-- Execution history and node execution APIs
-- JWT-based authentication and authorization
-- Secure password hashing and common-password screening
-- Authentication rate limiting
-- Resource ownership enforcement
-- Production API route integration
-- Database-backed authentication integration tests
-
-Protected resource routers are implemented and tested in isolated
-test applications. Production registration awaits Module 7 authentication.
-
----
-
-## Planned Core Features
-
-- Visual drag-and-drop workflow builder
-- User authentication and authorization
-- Graph-based workflow validation
-- Custom workflow execution engine
-- HTTP request nodes
-- JSON data transformation nodes
-- Conditional branching
-- Persistent execution history
-- Node-level execution monitoring
-- Background job processing
-- Durable execution and failure recovery
-- Retry mechanisms
-- Scheduled workflow execution
-- Webhook-triggered workflows
-
----
+Planned technologies include React Flow, Redis, BullMQ,
+Docker, and GitHub Actions.
 
 ## System Architecture
 
 ```mermaid
 flowchart TD
-    A[React Frontend] --> B[Express REST API]
-    B --> C[Application Services]
-    C --> D[Prisma ORM]
-    D --> E[(PostgreSQL)]
-    C -. Planned .-> F[Workflow Execution Engine]
-    F -. Planned .-> G[Redis and BullMQ]
-    G -. Planned .-> H[Background Workers]
-    H -. Planned .-> E
+    UI[React Frontend] --> API[Express REST API]
+    API --> AUTH[Authentication and Authorization]
+    AUTH --> SERVICES[Application Services]
+    SERVICES --> REPO[Repositories]
+    REPO --> PRISMA[Prisma ORM]
+    PRISMA --> DB[(PostgreSQL)]
+    SERVICES -. Planned .-> ENGINE[Workflow Execution Engine]
+    ENGINE -. Planned .-> QUEUE[Background Job Queue]
+    QUEUE -. Planned .-> WORKERS[Workers]
+    WORKERS -. Planned .-> DB
 ```
 
-The application follows a modular monolith architecture, with separation between the presentation layer, API layer, business logic, database access, and workflow execution components.
+FlowForge follows a modular monolith architecture with
+separated API, business logic, persistence, and presentation
+layers.
 
----
-
-## Project Structure
+## Repository Structure
 
 ```text
 FlowForge/
 ├── backend/
 │   ├── prisma/
-│   │   └── schema.prisma
+│   ├── resources/
 │   ├── src/
+│   │   ├── common/
 │   │   ├── config/
 │   │   ├── middleware/
+│   │   ├── modules/
 │   │   ├── routes/
-│   │   ├── scripts/
-│   │   ├── app.ts
-│   │   └── server.ts
-│   ├── test/
-│   ├── prisma.config.ts
-│   ├── package.json
-│   └── tsconfig.json
+│   │   └── scripts/
+│   └── test/
 ├── frontend/
-│   ├── public/
 │   ├── src/
-│   │   ├── assets/
 │   │   ├── components/
-│   │   ├── services/
-│   │   └── App.tsx
-│   ├── package.json
-│   └── vite.config.ts
+│   │   ├── features/
+│   │   ├── layouts/
+│   │   ├── pages/
+│   │   └── services/
+│   ├── test/
+│   └── ui-test/
 ├── docs/
-│   └── architecture/
-├── FlowForge-SRS-v0.1.md
-├── .gitignore
-└── README.md
+└── FlowForge-SRS-v0.1.md
 ```
-
----
-
-## System Design & Architecture Documentation
-
-Detailed documentation covering the requirements, architecture, component responsibilities, workflow engine design, and API contracts.
-
-| Document | Description |
-|---|---|
-| [Software Requirements Specification](FlowForge-SRS-v0.1.md) | Functional and non-functional requirements |
-| [High-Level Design](docs/architecture/01-high-level-design.md) | Overall system architecture |
-| [Component Architecture](docs/architecture/02-component-architecture.md) | Component responsibilities |
-| [Low-Level Design](docs/architecture/03-low-level-design.md) | Internal models and interfaces |
-| [Workflow Engine Design](docs/architecture/04-workflow-engine-design.md) | Graph validation and execution |
-| [API Contracts](docs/architecture/05-api-contracts.md) | REST API specifications |
-| [Architecture Decisions](docs/architecture/06-architecture-decisions.md) | Engineering decisions and trade-offs |
-| [Database Design](docs/database/01-database-design.md) | PostgreSQL schema, ER diagram, indexing, migrations and connection management |
-| [REST API Implementation](docs/backend/01-rest-api-implementation.md) | Implemented endpoints, validation, pagination, security and testing |
-| [Authentication and Authorization](docs/authentication/01-authentication.md) | Authentication architecture, password security, JWT, rate limiting, authorization and testing |
-
-[View Complete Architecture Documentation](docs/architecture/README.md)
-
----
 
 ## Getting Started
 
 ### Prerequisites
-
-Ensure the following tools are installed:
 
 - Node.js 22.13+ within the Node.js 22 release series
 - npm
 - PostgreSQL
 - Git
 
-### 1. Clone the Repository
+### Clone the Repository
 
 ```bash
 git clone https://github.com/sohan0031/FlowForge.git
 cd FlowForge
 ```
 
-### 2. Database Setup
+### Database Setup
 
-Create a dedicated PostgreSQL application user and two databases:
+Create a dedicated PostgreSQL application role named
+`flowforge_app` and two local databases owned by that role:
 
 - `flowforge`
 - `flowforge_shadow`
 
-The shadow database is used by Prisma during development migrations.
+The shadow database is reserved for development migrations.
 
-### 3. Backend Setup
+### Backend Setup
 
 ```bash
 cd backend
 npm ci
 ```
 
-Create a `.env` file using `.env.example` as a reference.
+Create `.env` using `.env.example` as a reference.
 
 ```env
 PORT=5000
@@ -203,56 +141,42 @@ DATABASE_URL="postgresql://flowforge_app:YOUR_PASSWORD@127.0.0.1:5432/flowforge"
 
 SHADOW_DATABASE_URL="postgresql://flowforge_app:YOUR_PASSWORD@127.0.0.1:5432/flowforge_shadow"
 
-JWT_SECRET=YOUR_64_CHARACTER_HEXADECIMAL_SECRET
-
+JWT_SECRET=YOUR_GENERATED_SECRET
 ```
-Generate a cryptographically random JWT signing secret:
+
+Generate a JWT signing secret:
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Copy the generated value into the local `.env` file.
-Never commit the actual signing secret.
+Never commit actual credentials or secrets.
+URL-encode database password characters where necessary.
 
-Replace the password placeholders with your PostgreSQL application user password. URL-encode special characters where necessary.
-
-Generate Prisma Client:
-
-```bash
-npm run db:generate
-```
-Apply committed database migrations:
+Apply migrations, generate the Prisma Client, and start
+the backend:
 
 ```bash
 npm run db:deploy
+npm run db:generate
+npm run db:check
+npm run dev
 ```
 
-Optionally create demonstration data in the local development database:
+Backend: http://127.0.0.1:5000
+
+Optional development-only demonstration data:
 
 ```bash
 npm run db:seed
 ```
 
-Verify database connectivity:
+The demonstration account is not a usable login account.
+Register through the application to create your own account.
 
-```bash
-npm run db:check
-```
+### Frontend Setup
 
-Start the backend development server:
-
-```bash
-npm run dev
-```
-
-The backend runs at:
-
-http://127.0.0.1:5000
-
-### 4. Frontend Setup
-
-Open a separate terminal from the project root.
+In a separate terminal from the project root:
 
 ```bash
 cd frontend
@@ -260,39 +184,35 @@ npm ci
 npm run dev
 ```
 
-The frontend runs at:
+Frontend: http://localhost:5173
 
-http://localhost:5173
-
----
+Vite proxies API requests to the local Express server.
 
 ## API Health Check
-
-### Endpoint
 
 ```http
 GET /api/health
 ```
 
-### Example Response
+## Automated Testing
 
-```json
-{
-    "success": true,
-    "message": "FlowForge API is running"
-}
-```
+Module 8 verification baseline:
 
----
+| Suite | Test cases |
+|---|---:|
+| Backend | 132 |
+| PostgreSQL integration | 29 |
+| Frontend | 100 |
+| React component tests | 26 |
+| Total | 287 |
 
-## Testing and Verification
+### Backend Verification
 
-### Backend
+Run from `backend/`:
 
 ```bash
 npm run db:validate
 npm run db:status
-npm run db:check
 npm run typecheck
 npm run build
 npx tsc -p test/tsconfig.json
@@ -300,32 +220,31 @@ npm test
 npm run test:db
 ```
 
-### Frontend
+Use only the configured local development database for
+database integration tests.
+
+### Frontend Verification
+
+Run from `frontend/`:
 
 ```bash
+npm run test:typecheck
+npm test
+npm run test:ui:typecheck
+npm run test:ui
 npm run lint
 npm run build
 ```
 
----
+## Documentation
 
-## Engineering Principles
-
-FlowForge is being developed with the following principles:
-
-- Separation of concerns
-- Modular architecture
-- Type safety
-- Secure environment configuration
-- Database integrity
-- Reusable components
-- Centralized error handling
-- Automated testing
-- Reproducible builds
-- Version-controlled database migrations
-- Comprehensive technical documentation
-
----
+- [Software Requirements Specification](FlowForge-SRS-v0.1.md)
+- [Architecture Documentation](docs/architecture/README.md)
+- [API Contracts](docs/architecture/05-api-contracts.md)
+- [Database Design](docs/database/01-database-design.md)
+- [REST API Implementation](docs/backend/01-rest-api-implementation.md)
+- [Authentication](docs/authentication/01-authentication.md)
+- [Frontend Documentation](docs/frontend/README.md)
 
 ## Development Roadmap
 
@@ -336,43 +255,30 @@ FlowForge is being developed with the following principles:
 - [x] Module 5 - PostgreSQL and Prisma
 - [x] Module 6 - Backend REST API Development
 - [x] Module 7 - Authentication and Authorization
-- [ ] Module 8 - React Frontend Development
+- [x] Module 8 - React Frontend Development
 - [ ] Module 9 - Visual Workflow Editor
 - [ ] Module 10 - Graph-Based Execution Engine
 - [ ] Module 11 - Conditional Branching and Data Transformation
 - [ ] Module 12 - Background Workers and Job Queues
 - [ ] Module 13 - Durable Execution and Failure Recovery
 - [ ] Module 14 - Webhooks and Scheduled Workflows
-- [ ] Module 15 - Security and Automated Testing
+- [ ] Module 15 - Security Hardening and Automated Testing
 - [ ] Module 16 - Performance and Monitoring
 - [ ] Module 17 - Docker, CI/CD and Cloud Deployment
 - [ ] Module 18 - Final Documentation and Interview Preparation
 
----
+## Known Limitations
 
-## Development Status
-
-## Development Status
-
-Modules 1–7 have been implemented, covering product
-planning, technical foundations, system architecture,
-PostgreSQL integration, backend REST APIs, authentication
-and resource-level authorization.
-
-The backend currently exposes workflow management,
-workflow validation, execution history, and authentication
-APIs.
-
-The visual workflow editor, workflow execution engine,
-background processing, advanced reliability features,
-and cloud deployment are still under development.
-
----
+- Authentication currently uses in-memory access tokens.
+  Refreshing the browser requires signing in again.
+- Secure session restoration and refresh tokens are planned
+  for Module 15.
+- Workflow execution, durable recovery, and scheduled
+  triggers are not yet implemented.
+- The application is not yet publicly deployed.
 
 ## Author
 
 **Sohan Patil**
 
-- [GitHub Profile](https://github.com/sohan0031)
-
----
+[GitHub Profile](https://github.com/sohan0031)

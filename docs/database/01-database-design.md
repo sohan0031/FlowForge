@@ -28,6 +28,7 @@ erDiagram
         text description
         jsonb definition
         enum status
+        int version
         timestamptz created_at
         timestamptz updated_at
         timestamptz deleted_at
@@ -85,9 +86,11 @@ All primary identifiers are UUIDs generated through Prisma. All timestamps use `
 | description | TEXT | Nullable |
 | definition | JSONB | Required; graph validated in application |
 | status | WorkflowStatus | Required, defaults to DRAFT |
+| version | INTEGER | Required, defaults to 1, CHECK version >= 1 |
 | created_at | TIMESTAMPTZ(3) | Required, default current time |
 | updated_at | TIMESTAMPTZ(3) | Required, Prisma-maintained |
 | deleted_at | TIMESTAMPTZ(3) | Nullable; soft deletion marker |
+
 
 ### `executions`
 
@@ -186,3 +189,25 @@ Database integration tests are intended to verify the actual migrated database, 
 - [Prisma 7 connection pooling](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/databases-connections/connection-pool)
 - [PostgreSQL indexes](https://www.postgresql.org/docs/current/indexes.html)
 - [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/using-explain.html)
+
+## Workflow Versioning
+
+Module 8.9 introduced a positive integer version column
+on the workflows table through a separate database migration.
+
+Existing workflows retain their data and start at version 1.
+New workflows also default to version 1.
+
+The repository uses an atomic conditional update scoped
+by workflow ID, owner ID, soft-deletion state, and the
+expected version.
+
+Successful updates increment the version in the same
+database operation. Concurrent requests using the same
+version cannot both succeed.
+
+The database enforces the workflows_version_positive
+CHECK constraint.
+
+Concurrency regression tests use independent database
+operations and targeted cleanup of temporary fixtures.

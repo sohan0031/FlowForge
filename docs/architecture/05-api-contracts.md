@@ -1,6 +1,9 @@
 # 05 — API contracts and execution lifecycle
 
-**Status:** Module 6 implements workflow management and execution history API components. Production authentication and protected route registration remain pending until Module 7. Execution creation and processing remain planned.
+**Status:** Authentication, workflow management,
+execution history retrieval, and versioned workflow
+updates are implemented. Execution initiation and
+processing remain planned.
 
 [Architecture index](README.md) | [Current REST API Implementation](../backend/01-rest-api-implementation.md)
 
@@ -147,3 +150,22 @@ Plan an `Idempotency-Key` header for execution creation. Scope the key to user a
 | 503 | Required service temporarily unavailable |
 
 Future APIs for scheduling, webhook triggers, cancellation and session refresh are deferred. Contract examples are illustrative and will be refined alongside implementation and integration tests.
+
+
+## Implemented Workflow Concurrency Contract
+
+Workflow detail responses include a positive integer version.
+
+PUT requests require expectedVersion and replace the
+editable workflow fields atomically.
+
+Successful updates return HTTP 200 and the incremented version.
+
+Stale updates return HTTP 409 with code
+WORKFLOW_VERSION_CONFLICT.
+
+The backend does not automatically retry stale updates.
+Clients must reload the latest workflow before resubmitting.
+
+See the current REST API implementation documentation
+for request and response examples.

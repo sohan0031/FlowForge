@@ -71,19 +71,26 @@ Validation does not execute the workflow.
 
 ## Data Consistency
 
-Metadata editing retrieves the latest workflow definition
-before submitting an update.
+FlowForge uses optimistic concurrency control to prevent
+lost workflow updates.
 
-Updated timestamps are checked to detect changes since
-the workflow was loaded.
-
-This reduces accidental overwrites but does not provide
-atomic optimistic concurrency control. Stronger backend
-concurrency protection remains a future improvement.
+- Each workflow starts at version 1.
+- Workflow details include the current version.
+- PUT requests require expectedVersion.
+- The backend atomically checks the stored version
+  and increments it during a successful update.
+- Stale updates return HTTP 409 with error code
+  WORKFLOW_VERSION_CONFLICT.
+- The frontend preserves unsaved edits and blocks
+  additional saves until the user explicitly reloads.
 
 Soft-deleted workflows are excluded from normal workflow
 management operations while historical execution records
 are retained.
+
+Optimistic concurrency control protects workflow updates.
+It does not provide execution checkpointing or collaborative
+real-time editing.
 
 ## Testing
 
@@ -117,7 +124,7 @@ npm run build
 ## Current Limitations
 
 - The visual workflow editor is not yet implemented.
-- Workflow execution is not yet available.
-- Execution history UI is pending.
+- Workflow run initiation is not yet available.
+- Execution history displays existing persisted records.
 - Authentication sessions are currently stored in memory.
-- Atomic optimistic concurrency control is pending.
+- Secure session restoration is planned for Module 15.

@@ -2,14 +2,14 @@
 
 ## 1. Implementation Status
 
-Module 6 implements the workflow management and execution
-history API layers.
+Workflow management, execution history, authentication,
+and resource authorization APIs are implemented and
+mounted in the production application.
 
-The workflow and execution routers are implemented but are
-not mounted in the production application until Module 7
-provides authentication middleware.
+Module 8.9 adds database-compatible text validation
+and atomic optimistic concurrency control.
 
-The actual workflow execution engine remains planned.
+The workflow execution engine remains planned.
 
 ## 2. Technology Stack
 
@@ -51,10 +51,6 @@ flowchart TD
 | GET | `/api/workflows/:id/executions` | Yes | 200 |
 | GET | `/api/executions/:id` | Yes | 200 |
 | GET | `/api/executions/:id/nodes` | Yes | 200 |
-
-Only the health endpoint is currently mounted in the
-normal application. Protected endpoints are exercised
-through isolated integration test applications.
 
 ## 5. Response Contracts
 
@@ -141,6 +137,43 @@ Workflow status is calculated by the service:
 - READY: complete configuration and valid graph topology.
 
 Client-supplied owner IDs and statuses are rejected.
+
+### Versioned Updates
+
+PUT requests require an expectedVersion field.
+
+Example:
+
+```json
+{
+    "name": "Updated workflow",
+    "description": null,
+    "definition": {
+        "nodes": [],
+        "edges": []
+    },
+    "expectedVersion": 1
+}
+```
+
+A successful update increments the workflow version
+from 1 to 2.
+
+If the workflow is accessible but its version no longer
+matches, the API returns:
+
+```json
+{
+    "success": false,
+    "code": "WORKFLOW_VERSION_CONFLICT",
+    "message": "Workflow has changed. Reload it before saving again."
+}
+```
+
+The response status is HTTP 409.
+
+Missing, deleted, and other users' workflows return HTTP 404.
+Creation requests do not accept expectedVersion.
 
 ### Validation
 
@@ -341,12 +374,7 @@ verified in the target development environment.
 
 ## 11. Next Milestone
 
-Module 7: Authentication and Authorization.
+Module 9: Visual Workflow Editor.
 
-- User registration
-- Password hashing
-- User login
-- Token issuance and verification
-- Authenticated user profile
-- Production route registration
-- Authentication and authorization tests
+The editor will integrate with the existing authenticated
+workflow APIs, graph validation, and versioned updates.

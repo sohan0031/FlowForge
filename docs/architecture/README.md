@@ -15,11 +15,19 @@ FlowForge is a visual workflow automation application with a custom graph-based 
 | [05 — API contracts](05-api-contracts.md) | REST endpoints, responses, authorization and lifecycle |
 | [06 — Architecture decisions](06-architecture-decisions.md) | ADRs, scaling, reliability, security and verification |
 
-## Implementation status at this baseline
+## Current Implementation Status
 
-The project owner reports that Modules 1–3 are complete: requirements, technical foundations, React/TypeScript and Express/TypeScript scaffolding, development API proxy, health endpoint, environment configuration, middleware and initial API tests. The repository, test output and deployment have not been independently inspected for this document.
+Modules 1–8 are implemented, including:
 
-Module 4 defines the planned architecture. PostgreSQL, Prisma, authentication, workflow persistence, editor, graph engine, background queues, recovery and deployment remain to be implemented and verified.
+- PostgreSQL persistence and Prisma migrations.
+- Authentication and resource authorization.
+- Workflow CRUD and graph validation.
+- Execution history retrieval.
+- Authenticated React workspace.
+- Atomic optimistic concurrency control.
+
+The visual editor, engine, workers, failure recovery,
+and deployment remain upcoming milestones.
 
 ## Design conventions
 
@@ -31,4 +39,4 @@ Module 4 defines the planned architecture. PostgreSQL, Prisma, authentication, w
 
 ## Next implementation milestone
 
-Module 5: PostgreSQL setup, schema design, Prisma integration, migrations, seed data, database operations and tests.
+Module 9 — Visual Workflow Editor.
