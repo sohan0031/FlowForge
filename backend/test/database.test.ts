@@ -333,7 +333,8 @@ test("Contains the required database CHECK constraints", async () => {
           AND conname IN (
               'node_executions_duration_nonnegative',
               'executions_timestamp_order',
-              'node_executions_timestamp_order'
+              'node_executions_timestamp_order',
+              'workflows_version_positive'
           )
     `;
 
@@ -342,11 +343,74 @@ test("Contains the required database CHECK constraints", async () => {
         .sort();
 
     const expected = [
-        "node_executions_duration_nonnegative",
-        "executions_timestamp_order",
-        "node_executions_timestamp_order"
-    ].sort();
+    "node_executions_duration_nonnegative",
+    "executions_timestamp_order",
+    "node_executions_timestamp_order",
+    "workflows_version_positive"
+].sort();
 
     assert.deepEqual(actual, expected);
+
+});
+
+test("Initializes new workflows at version one", async () => {
+
+    await assert.rejects(
+        prisma.$transaction(async (tx) => {
+
+            const user = await tx.user.create({
+                data: createTestUser()
+            });
+
+            const workflow = await tx.workflow.create({
+                data: {
+                    ownerId: user.id,
+                    name: "Version default test",
+                    definition
+                }
+            });
+
+            assert.equal(workflow.version, 1);
+
+            throw new TestRollback();
+
+        }),
+        TestRollback
+    );
+
+});
+
+
+test("Rejects nonpositive workflow versions", async () => {
+
+    for (const version of [0, -1]) {
+
+        await assert.rejects(
+            prisma.$transaction(async (tx) => {
+
+                const user = await tx.user.create({
+                    data: createTestUser()
+                });
+
+                await tx.workflow.create({
+                    data: {
+                        ownerId: user.id,
+                        name: "Invalid version test",
+                        definition,
+                        version
+                    }
+                });
+
+                throw new TestRollback();
+
+            }),
+            error =>
+                error instanceof Error &&
+                error.message.includes(
+                    "workflows_version_positive"
+                )
+        );
+
+    }
 
 });
