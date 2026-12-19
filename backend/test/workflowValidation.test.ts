@@ -475,3 +475,103 @@ test("Validates create and update request contracts", () => {
     );
 
 });
+
+test("Validates database-compatible text in every editable workflow field", () => {
+
+    const cases = [
+        ["bad\u0000text", false],
+        ["\uD800", false],
+        ["\uDC00", false],
+        ["नमस्कार \u{1F680}", true]
+    ] as const;
+
+    for (const [text, expected] of cases) {
+
+        const original = {
+
+            name: "Inventory Monitor",
+
+            description: "Example",
+
+            definition: conditionalWorkflow()
+
+        };
+
+
+        const withLabel = conditionalWorkflow();
+
+        withLabel.nodes[0]!.label = text;
+
+
+        const withMessage = conditionalWorkflow();
+
+        const output = withMessage.nodes.find(
+            node => node.type === "output"
+        );
+
+        assert.ok(output);
+
+        output.config.message = text;
+
+
+        const withCondition = conditionalWorkflow();
+
+        const condition = withCondition.nodes.find(
+            node => node.type === "condition"
+        );
+
+        assert.ok(condition);
+
+        condition.config.operator = "eq";
+
+        condition.config.value = text;
+
+
+        const inputs = [
+
+            { ...original, name: text },
+
+            { ...original, description: text },
+
+            { ...original, definition: withLabel },
+
+            { ...original, definition: withMessage },
+
+            { ...original, definition: withCondition }
+
+        ];
+
+
+        for (const input of inputs) {
+
+            assert.equal(
+                createWorkflowSchema.safeParse(input).success,
+                expected
+            );
+
+            assert.equal(
+                updateWorkflowSchema.safeParse(input).success,
+                expected
+            );
+
+        }
+
+
+        for (
+            const graph of [
+                withLabel,
+                withMessage,
+                withCondition
+            ]
+        ) {
+
+            assert.equal(
+                validateWorkflow(graph).valid,
+                expected
+            );
+
+        }
+
+    }
+
+});

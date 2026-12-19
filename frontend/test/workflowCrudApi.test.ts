@@ -15,6 +15,9 @@ import type {
     SaveWorkflowInput
 } from "../src/features/workflows/workflow.types.ts";
 
+import { saveWorkflowSchema } from
+    "../src/features/workflows/workflow.definition.ts";
+
 
 const WORKFLOW_ID =
     "550e8400-e29b-41d4-a716-446655440001";
@@ -884,3 +887,151 @@ test(
 
     }
 );
+
+function workflowTextInputs(
+    text: string
+): SaveWorkflowInput[] {
+
+    const original: SaveWorkflowInput = {
+
+        name: "Inventory Monitor",
+
+        description: "Example",
+
+        definition: DEFINITION
+
+    };
+
+
+    const withLabel = structuredClone(DEFINITION);
+
+    withLabel.nodes[0]!.label = text;
+
+
+    const withMessage = structuredClone(DEFINITION);
+
+    const output = withMessage.nodes.find(
+        node => node.type === "output"
+    );
+
+    assert.ok(output);
+
+    output.config.message = text;
+
+
+    const withCondition = structuredClone(DEFINITION);
+
+    const condition = withCondition.nodes.find(
+        node => node.type === "condition"
+    );
+
+    assert.ok(condition);
+
+    condition.config.operator = "eq";
+
+    condition.config.value = text;
+
+
+    return [
+
+        { ...original, name: text },
+
+        { ...original, description: text },
+
+        { ...original, definition: withLabel },
+
+        { ...original, definition: withMessage },
+
+        { ...original, definition: withCondition }
+
+    ];
+
+}
+
+
+test("Rejects invalid workflow text before network requests", async () => {
+
+    let calls = 0;
+
+
+    const api = createWorkflowApi(
+
+        createApiClient(async () => {
+
+            calls++;
+
+            return successResponse(READY_WORKFLOW);
+
+        })
+
+    );
+
+
+    for (
+        const text of [
+            "bad\u0000text",
+            "\uD800",
+            "\uDC00"
+        ]
+    ) {
+
+        for (const input of workflowTextInputs(text)) {
+
+            assert.equal(
+                saveWorkflowSchema.safeParse(input).success,
+                false
+            );
+
+
+            await assert.rejects(
+
+                api.create(input),
+
+                {
+                    name: "ApiError",
+                    code: "VALIDATION_ERROR"
+                }
+
+            );
+
+
+            await assert.rejects(
+
+                api.update(WORKFLOW_ID, input),
+
+                {
+                    name: "ApiError",
+                    code: "VALIDATION_ERROR"
+                }
+
+            );
+
+        }
+
+    }
+
+
+    assert.equal(calls, 0);
+
+});
+
+
+test("Accepts valid multilingual text and emoji in workflow fields", () => {
+
+    for (
+        const input of workflowTextInputs(
+            "नमस्कार \u{1F680}"
+        )
+    ) {
+
+        assert.deepEqual(
+
+            saveWorkflowSchema.parse(input),
+
+            input
+
+        );
+
+    }
+
+});

@@ -8,6 +8,26 @@ export const WORKFLOW_LIMITS = {
     MAX_DESCRIPTION_LENGTH: 2000
 } as const;
 
+// PostgreSQL text and JSONB require well-formed Unicode.
+
+export function isPersistableWorkflowText(
+    value: string
+): boolean {
+
+    return !value.includes("\u0000") &&
+        !/[\uD800-\uDFFF]/u.test(value);
+
+}
+
+
+const workflowTextSchema = z.string().refine(
+
+    isPersistableWorkflowText,
+
+    "Text contains invalid characters"
+
+);
+
 
 const graphIdSchema = z.string()
     .min(1)
@@ -23,7 +43,7 @@ const positionSchema = z.strictObject({
 
 const baseNodeShape = {
     id: graphIdSchema,
-    label: z.string().trim().min(1).max(100),
+    label: workflowTextSchema.trim().min(1).max(100),
     position: positionSchema
 };
 
@@ -104,10 +124,15 @@ const conditionConfigSchema = z.strictObject({
     operator: comparisonOperatorSchema.optional(),
 
     value: z.union([
-        z.string().max(2000),
+
+        workflowTextSchema.max(2000),
+
         z.number(),
+
         z.boolean(),
+
         z.null()
+
     ]).optional()
 
 });
@@ -115,7 +140,7 @@ const conditionConfigSchema = z.strictObject({
 
 const outputConfigSchema = z.strictObject({
 
-    message: z.string()
+    message: workflowTextSchema
         .min(1)
         .max(2000)
         .optional()
@@ -254,12 +279,12 @@ export const draftWorkflowDefinitionSchema =
 
 export const saveWorkflowSchema = z.strictObject({
 
-    name: z.string()
+    name: workflowTextSchema
         .trim()
         .min(1)
         .max(WORKFLOW_LIMITS.MAX_NAME_LENGTH),
 
-    description: z.string()
+    description: workflowTextSchema
         .trim()
         .max(WORKFLOW_LIMITS.MAX_DESCRIPTION_LENGTH)
         .nullable()

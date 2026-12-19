@@ -251,3 +251,60 @@ test("Does not expose unexpected internal error details", () => {
     );
 
 });
+
+test("Rejects malformed Unicode and accepts valid multilingual text", () => {
+
+    for (
+        const text of [
+            "bad\u0000text",
+            "\uD800",
+            "\uDC00"
+        ]
+    ) {
+
+        assert.ok(
+
+            validateWorkflowMetadata({
+
+                name: text,
+
+                description: ""
+
+            }).name
+
+        );
+
+
+        assert.ok(
+
+            validateWorkflowMetadata({
+
+                name: "Valid Workflow",
+
+                description: text
+
+            }).description
+
+        );
+
+    }
+
+
+    const text = "नमस्कार \u{1F680}";
+
+
+    assert.deepEqual(
+
+        validateWorkflowMetadata({
+
+            name: text,
+
+            description: text
+
+        }),
+
+        {}
+
+    );
+
+});

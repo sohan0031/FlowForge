@@ -297,6 +297,102 @@ test("Integrates workflow and execution APIs with PostgreSQL", async () => {
                     workflowPath
                 );
 
+                // Invalid text must be rejected before persistence.
+
+const invalidTextBodies = [
+
+    {
+        name: "Invalid\u0000name",
+        definition
+    },
+
+    {
+        name: "Invalid description",
+        description: "\uD800",
+        definition
+    },
+
+    {
+        name: "Invalid node label",
+        definition: {
+            ...definition,
+
+            nodes: definition.nodes.map(node =>
+                node.id === "n1"
+                    ? {
+                        ...node,
+                        label: "Invalid\u0000label"
+                    }
+                    : node
+            )
+        }
+    }
+
+];
+
+
+for (const body of invalidTextBodies) {
+
+    const rejectedCreate = await request(
+
+        "/api/workflows",
+
+        "POST",
+
+        body
+
+    );
+
+    assert.equal(rejectedCreate.status, 400);
+
+    assert.equal(
+        (await rejectedCreate.json()).code,
+        "VALIDATION_ERROR"
+    );
+
+
+    const rejectedUpdate = await request(
+
+        workflowPath,
+
+        "PUT",
+
+        body
+
+    );
+
+    assert.equal(rejectedUpdate.status, 400);
+
+    assert.equal(
+        (await rejectedUpdate.json()).code,
+        "VALIDATION_ERROR"
+    );
+
+}
+
+
+const unchanged = await request(workflowPath);
+
+assert.equal(unchanged.status, 200);
+
+const unchangedBody = await unchanged.json();
+
+assert.equal(
+    unchangedBody.data.name,
+    "Integration Workflow"
+);
+
+assert.deepEqual(
+
+    unchangedBody.data.definition,
+
+    {
+        nodes: [],
+        edges: []
+    }
+
+);
+
 
                 // 3. Validate the incomplete draft.
 

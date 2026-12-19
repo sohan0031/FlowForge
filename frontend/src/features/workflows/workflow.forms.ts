@@ -3,7 +3,8 @@ import {
 } from "../../services/api.ts";
 
 import {
-    WORKFLOW_LIMITS
+    WORKFLOW_LIMITS,
+    isPersistableWorkflowText
 } from "./workflow.definition.ts";
 
 
@@ -51,7 +52,7 @@ export function validateWorkflowMetadata(
         errors.name =
             "Workflow names cannot exceed 150 characters.";
 
-    } else if (name.includes("\0")) {
+    } else if (!isPersistableWorkflowText(name)) {
 
         errors.name = "Enter a valid workflow name.";
 
@@ -66,7 +67,7 @@ export function validateWorkflowMetadata(
         errors.description =
             "Descriptions cannot exceed 2000 characters.";
 
-    } else if (description.includes("\0")) {
+    } else if (!isPersistableWorkflowText(description)) {
 
         errors.description =
             "The description contains invalid characters.";
