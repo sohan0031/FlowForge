@@ -1,0 +1,222 @@
+.ff-canvas {
+    position: relative;
+    height: clamp(420px, 68vh, 780px);
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--background);
+}
+
+.ff-canvas .react-flow {
+    color-scheme: dark;
+
+    --xy-background-color: var(--background);
+    --xy-edge-stroke: #8593ac;
+    --xy-edge-label-background-color: #1c2638;
+    --xy-edge-label-color: var(--text-primary);
+
+    --xy-controls-button-background-color: var(--surface);
+    --xy-controls-button-background-color-hover: var(--surface-hover);
+    --xy-controls-button-color: var(--text-primary);
+    --xy-controls-button-border-color: var(--border);
+
+    --xy-minimap-background-color: var(--surface);
+}
+
+
+/* Workflow nodes */
+
+.ff-node {
+    --node-color: #818cf8;
+
+    position: relative;
+    width: 232px;
+    padding: 14px;
+
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--node-color);
+    border-radius: 12px;
+
+    background: var(--surface);
+    color: var(--text-primary);
+
+    box-shadow: 0 6px 18px #0003;
+}
+
+.ff-node--trigger {
+    --node-color: #fbbf24;
+}
+
+.ff-node--http {
+    --node-color: #60a5fa;
+}
+
+.ff-node--transform {
+    --node-color: #c084fc;
+}
+
+.ff-node--condition {
+    --node-color: #2dd4bf;
+}
+
+.ff-node--output {
+    --node-color: #4ade80;
+}
+
+.ff-node--selected {
+    outline: 2px solid var(--node-color);
+    outline-offset: 2px;
+}
+
+.ff-node-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ff-node-icon {
+    display: grid;
+    flex: 0 0 42px;
+    height: 42px;
+    place-items: center;
+
+    border-radius: 10px;
+    color: var(--node-color);
+
+    background: color-mix(
+        in srgb,
+        var(--node-color) 14%,
+        transparent
+    );
+}
+
+.ff-node-text {
+    display: grid;
+    min-width: 0;
+    gap: 5px;
+}
+
+.ff-node-text strong {
+    font-size: 14px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.ff-node-text span {
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+
+/* Connection handles */
+
+.ff-node .react-flow__handle {
+    width: 11px;
+    height: 11px;
+    border: 2px solid var(--surface);
+    background: var(--node-color);
+}
+
+.ff-node .ff-hidden-handle {
+    opacity: 0;
+    pointer-events: none;
+}
+
+
+/* Conditional branches */
+
+.ff-branch-ports {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 12px;
+
+    border-top: 1px solid var(--border);
+}
+
+.ff-branch-ports > div {
+    position: relative;
+    padding-right: 6px;
+    text-align: right;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ff-branch-ports > div .react-flow__handle {
+    right: -20px;
+}
+
+.ff-branch-true {
+    color: var(--success);
+}
+
+.ff-branch-false {
+    color: var(--danger);
+}
+
+.ff-branch-true .react-flow__handle {
+    background: var(--success);
+}
+
+.ff-branch-false .react-flow__handle {
+    background: var(--danger);
+}
+
+
+/* Empty graph */
+
+.ff-empty-graph {
+    position: absolute;
+    inset: 0;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+
+    padding: 24px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.ff-empty-graph svg {
+    color: var(--accent);
+}
+
+.ff-empty-graph p {
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+
+/* Responsive behaviour */
+
+@media (max-width: 600px) {
+
+    .ff-canvas {
+        height: 60vh;
+        min-height: 380px;
+    }
+
+    .ff-canvas .react-flow__minimap {
+        display: none;
+    }
+
+}
+
+.workspace-page.ff-editor-page {
+    max-width: none;
+}
+
+.ff-editor-page h1 {
+    overflow-wrap: anywhere;
+}
+
+.ff-preview-label {
+    cursor: default;
+}

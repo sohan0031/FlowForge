@@ -36,6 +36,12 @@ import ExecutionHistoryPage from "./pages/ExecutionHistoryPage";
 
 import ExecutionDetailsPage from "./pages/ExecutionDetailsPage";
 
+import { lazy, Suspense } from "react";
+
+
+const WorkflowEditorPage = lazy(
+    () => import("./pages/WorkflowEditorPage")
+);
 
 export default function App() {
 
@@ -91,6 +97,28 @@ export default function App() {
 <Route
     path="/workflows/:workflowId"
     element={<WorkflowDetailsPage />}
+/>
+
+<Route
+    path="/workflows/:workflowId/editor"
+    element={
+
+        <Suspense fallback={
+
+            <div
+                className="recent-workflow-state"
+                role="status"
+            >
+                Loading editor...
+            </div>
+
+        }>
+
+            <WorkflowEditorPage />
+
+        </Suspense>
+
+    }
 />
 
                     <Route

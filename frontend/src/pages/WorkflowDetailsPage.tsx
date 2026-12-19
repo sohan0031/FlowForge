@@ -16,7 +16,8 @@ import {
     LoaderCircle,
     CircleAlert,
     CircleCheck,
-    Save
+    Save,
+    Workflow
 } from "lucide-react";
 
 import {
@@ -694,6 +695,21 @@ function WorkflowDetailsContent({
                         </span>
 
                     </header>
+
+                    <div className="workflow-editor-entry">
+
+    <Link
+        to={`/workflows/${state.workflow.id}/editor`}
+        className="workflow-primary-button"
+    >
+
+        <Workflow size={18} aria-hidden="true" />
+
+        Open visual editor
+
+    </Link>
+
+</div>
 
 
                     <dl className="workflow-details-summary">
