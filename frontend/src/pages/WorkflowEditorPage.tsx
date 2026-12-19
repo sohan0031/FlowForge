@@ -12,16 +12,11 @@ import { useAuth } from "../features/auth/auth.context.ts";
 
 import { ApiError } from "../services/api.ts";
 
-import {
-    createWorkflowApi
-} from "../features/workflows/workflow.api.ts";
+import { createWorkflowApi } from "../features/workflows/workflow.api.ts";
 
-import type {
-    WorkflowDetail
-} from "../features/workflows/workflow.types.ts";
+import type { WorkflowDetail } from "../features/workflows/workflow.types.ts";
 
-import WorkflowCanvas from
-    "../features/workflows/editor/WorkflowCanvas";
+import WorkflowEditorSession from "../features/workflows/editor/WorkflowEditorSession";
 
 
 type EditorState =
@@ -178,7 +173,9 @@ function WorkflowEditorContent({
                         className="retry-button"
                         onClick={reload}
                     >
+
                         Try again
+
                     </button>
 
                 </section>
@@ -188,36 +185,13 @@ function WorkflowEditorContent({
 
             {state.status === "success" && (
 
-                <>
+                <WorkflowEditorSession
 
-                    <header className="workspace-page-header">
+                    key={`${state.workflow.id}:${state.workflow.version}`}
 
-                        <div>
+                    workflow={state.workflow}
 
-                            <h1>{state.workflow.name}</h1>
-
-                            <p>
-                                {state.workflow.definition.nodes.length} nodes
-
-                                {" · "}
-
-                                {state.workflow.definition.edges.length} connections
-                            </p>
-
-                        </div>
-
-                        <span className="workflow-secondary-button ff-preview-label">
-                            Read-only preview
-                        </span>
-
-                    </header>
-
-
-                    <WorkflowCanvas
-                        definition={state.workflow.definition}
-                    />
-
-                </>
+                />
 
             )}
 
@@ -239,8 +213,11 @@ export default function WorkflowEditorPage() {
     return (
 
         <WorkflowEditorContent
+
             key={`${user.id}:${workflowId}`}
+
             workflowId={workflowId}
+
         />
 
     );

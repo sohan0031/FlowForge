@@ -220,3 +220,119 @@
 .ff-preview-label {
     cursor: default;
 }
+
+.ff-edit-status {
+    flex-shrink: 0;
+    color: var(--warning);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ff-local-note {
+    color: var(--text-secondary);
+    font-size: 13px;
+    margin-bottom: 20px;
+}
+
+
+/* Node palette */
+
+.ff-palette {
+    margin-bottom: 16px;
+    padding: 16px;
+
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.ff-palette-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.ff-palette-heading h2 {
+    font-size: 15px;
+}
+
+.ff-palette-heading span {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.ff-palette-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ff-palette-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 10px 12px;
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    background: var(--background);
+    color: var(--text-primary);
+
+    font-size: 12px;
+}
+
+.ff-palette-button svg:first-child {
+    color: var(--node-color);
+}
+
+.ff-palette-button:hover:not(:disabled) {
+    border-color: var(--node-color);
+    background: var(--surface-hover);
+}
+
+.ff-palette-button:disabled {
+    opacity: 0.45;
+}
+
+
+/* Responsive palette */
+
+@media (max-width: 600px) {
+
+    .ff-palette-button {
+        flex: 1 1 130px;
+        justify-content: space-between;
+    }
+
+}
+
+.ff-editor-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.ff-editor-toolbar > span {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.ff-delete-selection:not(:disabled) {
+    color: var(--danger);
+}
+
+.ff-canvas .react-flow__edge.selected .react-flow__edge-path {
+    stroke: var(--accent-hover);
+    stroke-width: 3;
+}
+
+.ff-canvas .react-flow__connection-path {
+    stroke: var(--accent);
+    stroke-width: 2;
+}
