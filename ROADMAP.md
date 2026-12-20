@@ -56,9 +56,9 @@ Implements top-level JSON field selection, strict typed predicates for all six o
 
 **FR-17, 21–22, 26, 29, 34–35 · NFR-03, 07–09, 15.** Test publisher failure, API restart, duplicate delivery and worker shutdown. No accepted job disappears or creates duplicate logical runs. FR-29 remains optional beyond existing inspection.
 
-### 13 — Durable execution, retries and failure recovery · storage foundations only
+### 13 — Durable execution, retries and failure recovery · implemented
 
-Extend Module 12 with attempts, leases/fencing, checkpoints, scoped idempotency, safe manual retry, configurable bounded backoff and reconciliation. Record uncertain external effects explicitly.
+[Recovery policy and operating procedures](docs/backend/04-durable-execution.md) cover generation-fenced leases, transactional checkpoints, execution and node attempts, scoped submission keys, bounded GET retries and one eligible manual child. Interrupted external requests require investigation.
 
 **FR-21–23, 28, 30, 34–35 · NFR-07, 09, 12, 14.** Inject crashes around effects and commits. Test stale workers, key reuse conflicts, retry exhaustion and recovery. Resume eligible work only and never promise exactly-once external effects.
 

@@ -27,7 +27,7 @@ Modules 1–11 are implemented, including:
 - Atomic optimistic concurrency control.
 
 The [React Flow editor](../frontend/04-visual-editor.md) keeps applied edits separate from the server revision.
-The direct engine processes bounded workflows including field selection and conditional paths and persists their outcomes. [Background workers](../backend/03-background-execution.md) reuse this engine. Durable recovery and deployment remain upcoming.
+The direct engine processes bounded workflows including field selection and conditional paths and persists their outcomes. [Background workers](../backend/03-background-execution.md) reuse this engine. [Durable recovery](../backend/04-durable-execution.md) protects worker progress. Deployment remains upcoming.
 
 ## Design conventions
 
@@ -39,4 +39,4 @@ The direct engine processes bounded workflows including field selection and cond
 
 ## Next implementation milestone
 
-Module 13 — Durable execution, retries and failure recovery.
+Module 14 — Webhooks and scheduled workflows.

@@ -828,3 +828,12 @@ test("Queued acceptance requires a matching workflow and a pending execution ide
         await assert.rejects(createMockApi(response).api.execute(WORKFLOW_ID), { code: "INVALID_RESPONSE" });
     }
 });
+
+test("Retries post to the failed execution and validate the resulting workflow", async () => {
+    const data = { executionId: OTHER_ID, workflowId: WORKFLOW_ID, status: "PENDING" };
+    const { api, requests } = createMockApi(data);
+    assert.equal((await api.retry(EXECUTION_ID, WORKFLOW_ID)).id, OTHER_ID);
+    assert.equal(requests[0]?.path, "/api/executions/" + EXECUTION_ID + "/retry");
+    assert.equal(requests[0]?.method, "POST");
+    await assert.rejects(api.retry(EXECUTION_ID, OTHER_ID), { code: "INVALID_RESPONSE" });
+});

@@ -17,7 +17,7 @@
 | 09 | Direct execution first, optional Redis/BullMQ in Module 12 | PostgreSQL queues are a viable alternative; dedicated queue infrastructure adds operational cost. |
 | 10 | Polling first | SSE and WebSockets are alternatives; polling is simpler but adds repeated reads. |
 | 11 | Restricted HTTP and predefined transformations | Arbitrary code and unrestricted destinations introduce unacceptable initial security exposure. |
-| 12 | Checkpoints, idempotency, outbox (later) | Blind retries can duplicate effects; reliable coordination requires transactional state and controlled recovery. |
+| 12 | Checkpoints, idempotency, outbox | Blind retries can duplicate effects; reliable coordination requires transactional state and controlled recovery. |
 | 13 | Draft readiness and soft deletion | Support incomplete editing and retain history; requires explicit access and retention policies. |
 
 ## Scaling strategy
@@ -34,7 +34,7 @@ Reuse database clients and bound connection pools. Across six processes with ten
 
 ## Failure handling and durable processing
 
-Direct startup reconciles unfinished direct runs. [Module 12](../backend/03-background-execution.md) adds durable queued acceptance, atomic claims and session locks. An orphaned active run fails without replay. Attempt tracking, fencing and resumable checkpoints remain future work.
+Direct startup reconciles unfinished direct runs. [Module 13](../backend/04-durable-execution.md) replaces worker session locks with renewable generation-fenced leases and atomic checkpoints. In-flight external operations with uncertain outcomes block recovery.
 
 Retry transient failures only when the operation is safe to repeat. Use bounded exponential backoff, jitter and appropriate Retry-After handling. Invalid configuration is not retryable. Do not blindly retry non-idempotent external requests.
 
@@ -77,4 +77,4 @@ Later deploy compiled React assets and Express behind HTTPS routing, with Postgr
 
 Before describing a feature as implemented, confirm corresponding integration tests. Before claiming durability, inject process crashes, duplicate deliveries and publisher failures. Before claiming scalability, document the workload and measured latency/throughput. Before public deployment, verify authorization, request bounds, SSRF protections, redaction and operational recovery.
 
-Open decisions: final database schema and deletion/retention rules; auth/session lifecycle; exact per-node and run limits; persistence/checkpoint interface; durable recovery mechanics; hosting, deployment and load-test configuration. Record changes here as implementation progresses.
+Open decisions: final database schema and deletion/retention rules; auth/session lifecycle; exact per-node and run limits; recovery performance at scale; hosting, deployment and load-test configuration. Record changes here as implementation progresses.

@@ -1,29 +1,63 @@
+import { createHash } from "node:crypto";
+import { claim, cursor, interrupt, retryPolicy, transient } from "./execution.durable.js";
 import type { Client } from "pg";
 import { prisma } from "../../config/database.js";
 import { Prisma, NodeType } from "../../generated/prisma/client.js";
 import { AppError } from "../../common/errors/AppError.js";
 import { executableGraph } from "./execution.engine.js";
-import type { ExecutionJournal, Json, RunOutcome } from "./execution.engine.js";
 
 const unfinished = ["PENDING", "RUNNING"] as const;
-const interrupted = { code: "EXECUTION_INTERRUPTED", message: "Execution interrupted before completion" };
-const stored = (value: Json) => value === null ? Prisma.JsonNull : value;
 const nodeTypes = {
     trigger: NodeType.TRIGGER, http: NodeType.HTTP, transform: NodeType.TRANSFORM,
     condition: NodeType.CONDITION, output: NodeType.OUTPUT
 } as const;
 
-export async function acceptRun(ownerId: string, workflowId: string, queued = false) {
+
+export interface Submission { key?: string; retryOf?: string }
+
+export async function retryWorkflow(ownerId: string, id: string) {
+    const parent = await prisma.execution.findFirst({
+        where: { id, workflow: { ownerId, deletedAt: null } }, select: { workflowId: true }
+    });
+    if (!parent) throw new AppError(404, "EXECUTION_NOT_FOUND", "Execution not found");
+    return parent.workflowId;
+}
+
+export async function acceptRun(ownerId: string, workflowId: string, queued = false, options: Submission = {}) {
+    const { retryOf, key } = options;
+    const requestHash = key && createHash("sha256").update(JSON.stringify([ownerId, retryOf ? "retry" : "execute", key])).digest("hex");
     return prisma.$transaction(async tx => {
-        // Serialize acceptance with PUT and soft deletion. Release the row lock
-        // before any handler executes or external I/O begins.
-        const rows = await tx.$queryRaw<{ definition: unknown }[]>`
-            SELECT definition FROM workflows
+        const rows = await tx.$queryRaw<{ definition: unknown; version: number }[]>`
+            SELECT definition, version FROM workflows
             WHERE id = ${workflowId}::uuid AND owner_id = ${ownerId}::uuid
             AND deleted_at IS NULL FOR UPDATE
         `;
-        if (!rows[0]) throw new AppError(404, "WORKFLOW_NOT_FOUND", "Workflow not found");
-        const graph = executableGraph(rows[0].definition);
+        const saved = rows[0];
+        if (!saved) throw new AppError(404, "WORKFLOW_NOT_FOUND", "Workflow not found");
+        if (requestHash) {
+            await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${requestHash}, 13))`;
+            const existing = await tx.execution.findUnique({ where: { requestHash }, include: { outbox: true } });
+            if (existing) {
+                if (existing.workflowId !== workflowId || existing.retryOf !== (retryOf ?? null) ||
+                    (!retryOf && existing.revision !== saved.version) || Boolean(existing.outbox) !== queued) {
+                    throw new AppError(409, "KEY_CONFLICT", "Idempotency key belongs to another request");
+                }
+                if (!queued && !existing.completedAt) throw new AppError(409, "RUN_ACTIVE", "Execution in progress");
+                return { id: existing.id, graph: executableGraph(existing.workflowSnapshot), replay: true };
+            }
+        }
+        const parent = retryOf ? await tx.execution.findFirst({
+            where: { id: retryOf, workflowId, status: "FAILED", retryOf: null }, include: { nodeExecutions: true }
+        }) : null;
+        const rejectRetry = () => new AppError(409, "RETRY_INELIGIBLE", "Retry unavailable. Check execution history.");
+        if (retryOf) {
+            const error = parent?.error as { code?: string; nodeId?: string } | null;
+            if (!parent || !error || !transient(error.code ?? "") || !parent.checkpoint ||
+                cursor.parse(parent.checkpoint).next !== error.nodeId ||
+                !parent.nodeExecutions.some(n => n.nodeId === error.nodeId && n.nodeType === "HTTP" && n.status === "FAILED") ||
+                await tx.execution.findUnique({ where: { retryOf } })) throw rejectRetry();
+        }
+        const graph = executableGraph(parent ? parent.workflowSnapshot : saved.definition);
         if (queued) {
             // Serialize admission across API processes even during a Redis outage.
             await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(107063039, 12)`;
@@ -35,83 +69,28 @@ export async function acceptRun(ownerId: string, workflowId: string, queued = fa
         }
         const run = await tx.execution.create({
             data: {
-                workflowId, workflowSnapshot: graph.snapshot,
+                workflowId, workflowSnapshot: graph.snapshot, revision: parent?.revision ?? saved.version,
+                requestHash, retryOf, ...retryPolicy(),
+                ...(parent?.checkpoint ? { checkpoint: parent.checkpoint } : {}),
                 ...(queued ? { outbox: { create: {} } } : {}),
-                nodeExecutions: { create: graph.snapshot.nodes.map(node => ({
-                    nodeId: node.id, nodeType: nodeTypes[node.type]
-                })) }
-            },
-            select: { id: true }
+                nodeExecutions: { create: graph.snapshot.nodes.map(node => {
+                    const base = { nodeId: node.id, nodeType: nodeTypes[node.type] };
+                    const prior = parent?.nodeExecutions.find(n => n.nodeId === node.id);
+                    if (prior?.status === "COMPLETED") return { ...base, status: prior.status,
+                        input: prior.input ?? Prisma.JsonNull, output: prior.output ?? Prisma.JsonNull,
+                        startedAt: prior.startedAt, completedAt: prior.completedAt, durationMs: prior.durationMs };
+                    if (prior?.status === "SKIPPED" && prior.skipReason === "Branch not selected")
+                        return { ...base, status: prior.status, skipReason: prior.skipReason, completedAt: prior.completedAt };
+                    return base;
+                }) }
+            }, select: { id: true }
         });
-        return { id: run.id, graph };
+        return { id: run.id, graph, replay: false };
     });
 }
 
-export async function startRun(id: string) {
-    await prisma.execution.update({ where: { id, status: "PENDING" },
-        data: { status: "RUNNING", startedAt: new Date() } });
-}
-
-export function createJournal(id: string): ExecutionJournal {
-    const starts = new Map<string, Date>();
-    const terminal = async (nodeId: string, data: Prisma.NodeExecutionUpdateInput) => {
-        const completedAt = new Date();
-        const startedAt = starts.get(nodeId)!;
-        await prisma.nodeExecution.update({
-            where: { executionId_nodeId: { executionId: id, nodeId }, status: "RUNNING" },
-            data: { ...data, completedAt, durationMs: Math.max(0, completedAt.getTime() - startedAt.getTime()) }
-        });
-    };
-    return {
-        async start(nodeId, input) {
-            const startedAt = new Date();
-            starts.set(nodeId, startedAt);
-            await prisma.nodeExecution.update({
-                where: { executionId_nodeId: { executionId: id, nodeId }, status: "PENDING" },
-                data: { status: "RUNNING", startedAt, input: stored(input) }
-            });
-        },
-        complete: (nodeId, output) => terminal(nodeId, { status: "COMPLETED", output: stored(output) }),
-        fail: (nodeId, error) => terminal(nodeId, { status: "FAILED", error }),
-        async skip(nodeIds) {
-            const result = await prisma.nodeExecution.updateMany({
-                where: { executionId: id, nodeId: { in: [...nodeIds] }, status: "PENDING" },
-                data: { status: "SKIPPED", skipReason: "Branch not selected", completedAt: new Date() }
-            });
-            if (result.count !== nodeIds.length) throw new Error("Skipped node state mismatch");
-        }
-    };
-}
-
-export async function finishRun(id: string, outcome: RunOutcome) {
-    await prisma.$transaction(async tx => {
-        const completedAt = new Date();
-        if (outcome.status === "FAILED") {
-            await tx.nodeExecution.updateMany({ where: { executionId: id, status: "PENDING" },
-                data: { status: "SKIPPED", skipReason: "Upstream node failed", completedAt } });
-        } else if (await tx.nodeExecution.count({
-            where: { executionId: id, status: { notIn: ["COMPLETED", "SKIPPED"] } }
-        })) {
-            throw new Error("Execution contains unfinished or failed nodes");
-        }
-        await tx.execution.update({ where: { id, status: "RUNNING" }, data: {
-            status: outcome.status, completedAt,
-            ...(outcome.status === "COMPLETED" ? { output: stored(outcome.output) } : { error: outcome.error })
-        } });
-    });
-}
-
-export async function finishInterrupted(id: string) {
-    await prisma.$transaction(async tx => {
-        const now = new Date();
-        await tx.nodeExecution.updateMany({ where: { executionId: id, status: "RUNNING" },
-            data: { status: "FAILED", error: interrupted, completedAt: now } });
-        await tx.nodeExecution.updateMany({ where: { executionId: id, status: "PENDING" },
-            data: { status: "SKIPPED", skipReason: "Execution interrupted", completedAt: now } });
-        await tx.execution.updateMany({ where: { id, status: { in: [...unfinished] } },
-            data: { status: "FAILED", error: interrupted, completedAt: now } });
-    });
-}
+export const startRun = (id: string) => claim(id, false);
+export const finishInterrupted = (id: string) => interrupt(id);
 
 // A dedicated connection holds this session lock for the API lifetime.
 export async function acquireDirectExecutionLock(client: Client): Promise<void> {

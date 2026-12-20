@@ -15,6 +15,8 @@ if (!databaseUrl) {
 
 const adapter = new PrismaPg({
     connectionString: databaseUrl,
+    // Keep timestamptz values and lease comparisons consistent across server time zones.
+    options: "-c timezone=UTC",
     max: 5,
     connectionTimeoutMillis: 5000
 });

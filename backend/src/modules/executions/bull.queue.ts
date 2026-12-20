@@ -21,11 +21,11 @@ export function createPublisher(config: Config, prefix: string) {
         await current?.close();
     }
     return {
-        async publish(executionId: string) {
+        async publish(executionId: string, generation = 0) {
             queue ??= connect();
             try {
                 await queue.add("execute", { executionId }, {
-                    jobId: executionId, attempts: 1, removeOnComplete: true, removeOnFail: true
+                    jobId: generation ? executionId + "-" + generation : executionId, attempts: 1, removeOnComplete: true, removeOnFail: true
                 });
             } catch (error) {
                 await close();
@@ -39,7 +39,8 @@ export function createPublisher(config: Config, prefix: string) {
 export function startWorker(config: Config, prefix = "flowforge", consume = consumeExecution) {
     const publisher = createPublisher(config, prefix);
     const worker = new Worker<{ executionId: string }>(queueName, async job => {
-        if (job.name !== "execute" || job.id !== job.data.executionId) throw new Error("Invalid execution job");
+        if (job.name !== "execute" || (job.id !== job.data.executionId &&
+            ![1, 2].some(n => job.id === job.data.executionId + "-" + n))) throw new Error("Invalid execution job");
         await consume(job.data.executionId);
     }, {
         prefix, concurrency: config.concurrency, connection: { ...config.connection, maxRetriesPerRequest: null },

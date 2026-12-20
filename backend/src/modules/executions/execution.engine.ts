@@ -13,7 +13,7 @@ export const RUN_LIMITS = {
 } as const;
 
 export class NodeFailure extends Error {
-    constructor(readonly code: string, message: string) { super(message); }
+    constructor(readonly code: string, message: string, readonly retryAfterMs?: number) { super(message); }
 }
 
 export interface ExecutionContext {
@@ -105,16 +105,20 @@ function descendants(graph: ExecutableGraph, root: string): string[] {
 }
 
 export type RunError = { code: string; message: string; nodeId: string };
-export interface ExecutionJournal {
+export type ExecutionJournal = {
+    retry?(nodeId: string, error: RunError, minimumDelay?: number): Promise<boolean>;
     start(nodeId: string, input: Json): Promise<void>;
-    complete(nodeId: string, output: Json): Promise<void>;
     fail(nodeId: string, error: RunError): Promise<void>;
+} & ({
+    checkpoint(nodeId: string, output: Json, next: string | null, skipped: string[]): Promise<void>;
+} | {
+    complete(nodeId: string, output: Json): Promise<void>;
     skip(nodeIds: readonly string[]): Promise<void>;
-}
+});
 export type RunOutcome = { status: "COMPLETED"; output: Json } | { status: "FAILED"; error: RunError };
 
 export async function executeGraph(graph: ExecutableGraph, context: ExecutionContext,
-    http: HttpHandler, journal: ExecutionJournal): Promise<RunOutcome> {
+    http: HttpHandler, journal: ExecutionJournal, resume?: { nodeId: string; input: Json }): Promise<RunOutcome> {
     const handlers: HandlerRegistry = {
         trigger: () => ({ output: null }),
         http: async (node, _input, ctx) => ({ output: await http(node.config, ctx) }),
@@ -122,8 +126,8 @@ export async function executeGraph(graph: ExecutableGraph, context: ExecutionCon
         condition: (node, input) => ({ output: input, branch: conditionMatches(node, input) ? "true" : "false" }),
         output: (node, input) => ({ output: { message: node.config.message, data: input } })
     };
-    let data: Json = null;
-    let node = graph.nodes.get(graph.triggerId)!;
+    let data: Json = resume?.input ?? null;
+    let node = graph.nodes.get(resume?.nodeId ?? graph.triggerId)!;
     const visited = new Set<string>();
     while (true) {
         await journal.start(node.id, data);
@@ -163,11 +167,18 @@ export async function executeGraph(graph: ExecutableGraph, context: ExecutionCon
             const failure = context.signal.aborted ? new NodeFailure("RUN_TIMEOUT", "Execution deadline exceeded") :
                 cause instanceof NodeFailure ? cause : new NodeFailure("NODE_FAILED", "Node execution failed");
             const error = { code: failure.code, message: failure.message, nodeId: node.id };
+            if (node.type === "http" && await journal.retry?.(node.id, error, failure.retryAfterMs)) {
+                visited.delete(node.id);
+                continue;
+            }
             await journal.fail(node.id, error);
             return { status: "FAILED", error };
         }
-        await journal.complete(node.id, result.output);
-        if (skipped.length) await journal.skip(skipped);
+        if ("checkpoint" in journal) await journal.checkpoint(node.id, result.output, next?.id ?? null, skipped);
+        else {
+            await journal.complete(node.id, result.output);
+            if (skipped.length) await journal.skip(skipped);
+        }
         data = result.output;
         if (node.type === "output") return { status: "COMPLETED", output: data };
         node = next!;

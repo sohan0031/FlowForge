@@ -39,6 +39,7 @@ Use stable error codes and sanitized messages. HTTP 204 has no body. The existin
 | DELETE | `/api/workflows/:id` | Yes | 204 |
 | POST | `/api/workflows/:id/validate` | Yes | 200 |
 | POST | `/api/workflows/:id/execute` | Yes | 201 direct; 202 queued |
+| POST | `/api/executions/:id/retry` | Yes | 201 direct or 202 queued for a new eligible child |
 | GET | `/api/workflows/:id/executions` | Yes | 200 |
 | GET | `/api/executions/:id` | Yes | 200 |
 | GET | `/api/executions/:id/nodes` | Yes | 200 |
@@ -125,7 +126,7 @@ For both stages, the status endpoint is the authoritative source of run progress
 }
 ```
 
-A failed run can still be retrieved with HTTP 200. Return a structured error with code, sanitized message and node ID when applicable. Node results include type, status, bounded/redacted input and output, timestamps and duration. Future retry attempts require separate records.
+A failed run can still be retrieved with HTTP 200. Return a structured error with code, sanitized message and node ID when applicable. Node results include type, status, bounded/redacted input and output, timestamps and duration. Execution detail includes reliability with generation, maxAttempts, retryAt, retryOf, retryId, canRetry and chronological attempts. A null nodeId denotes a run claim. Each attempt includes generation, startedAt, endedAt, failure and delayMs.
 
 Poll active runs two seconds after each response, with no overlapping requests. Stop on a terminal state or page departure; back off on repeated errors. SSE is a potential later improvement.
 
@@ -133,7 +134,9 @@ Poll active runs two seconds after each response, with no overlapping requests. 
 
 Example: `GET /api/workflows/wf_001/executions?limit=20&status=FAILED&cursor=example-cursor`. Return `data.items` and `data.nextCursor` (null at end). Validate limits and cursor scope, order stably by creation timestamp plus unique ID and use matching indexes.
 
-Plan an `Idempotency-Key` header for execution creation. Scope the key to user and operation, atomically enforce uniqueness, and associate it with the run. A retry with the same logical request returns the existing run; mismatched reuse is a conflict. This prevents duplicate run creation, not necessarily duplicate external side effects. Exact replay responses and retention policy are to be finalized in reliability modules.
+Both execution submissions accept an optional Idempotency-Key of 1–128 ASCII letters, digits, dots, underscores or hyphens. A unique digest scopes the key to owner and operation for the lifetime of the record. Changing workflow, saved revision (ordinary run), parent (retry) or mode returns 409. Matching retries replay the existing direct terminal details or the queued acceptance ID and original PENDING response. Check GET for current status. In-flight direct submissions can return 429 or 409.
+
+POST /api/executions/:id/retry accepts no body or an empty object. Missing, foreign and deleted workflow targets return 404. Ineligible or already retried executions return 409. The original execution and its snapshot remain unchanged. See [eligibility and recovery](../backend/04-durable-execution.md).
 
 ## Error/status mapping
 

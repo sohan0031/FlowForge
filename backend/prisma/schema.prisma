@@ -104,6 +104,18 @@ model Execution {
   workflow       Workflow        @relation(fields: [workflowId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   nodeExecutions NodeExecution[]
   outbox ExecutionOutbox?
+  attempts ExecutionAttempt[]
+  generation Int @default(0)
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(3)
+  retryAt DateTime? @map("retry_at") @db.Timestamptz(3)
+  retryOf String? @unique @map("retry_of") @db.Uuid
+  checkpoint Json? @db.JsonB
+  requestHash String? @unique @map("request_hash")
+  revision Int?
+  maxAttempts Int @default(3) @map("max_attempts")
+  backoffMs Int @default(250) @map("backoff_ms")
+
+  @@index([status, leaseUntil])
 
   @@unique([workflowId, idempotencyKey])
   @@index([workflowId, createdAt(sort: Desc), id(sort: Desc)])
@@ -144,4 +156,19 @@ model ExecutionOutbox {
 
   @@index([nextPublishAt, executionId])
   @@map("execution_outbox")
+}
+
+model ExecutionAttempt {
+  id Int @id @default(autoincrement())
+  executionId String @map("execution_id") @db.Uuid
+  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  generation Int
+  nodeId String? @map("node_id")
+  startedAt DateTime @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt DateTime? @map("ended_at") @db.Timestamptz(3)
+  failure String?
+  delayMs Int? @map("delay_ms")
+
+  @@index([executionId, nodeId])
+  @@map("execution_attempts")
 }

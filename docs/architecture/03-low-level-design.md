@@ -40,7 +40,7 @@ erDiagram
     }
 ```
 
-Nodes and edges are logical entities embedded in a JSONB workflow definition, not separate relational tables in the initial proposal. The snapshot preserves historical definitions after editing or soft deletion. Use a unique `(executionId, nodeId)` constraint for logical node results; later retry attempts require separate tracking. Add creation/update/run timestamps as appropriate. Never expose password hashes in response DTOs.
+Nodes and edges are logical entities embedded in a JSONB workflow definition, not separate relational tables in the initial proposal. The snapshot preserves historical definitions after editing or soft deletion. Use a unique `(executionId, nodeId)` constraint for logical node results; execution_attempts tracks run and node attempts separately. Add creation/update/run timestamps as appropriate. Never expose password hashes in response DTOs.
 
 ## Proposed TypeScript contracts
 

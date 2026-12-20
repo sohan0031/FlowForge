@@ -83,7 +83,7 @@ while current exists:
     current = nodeMap[selected edge.target]
 ```
 
-Treat missing edges, invalid executor output and exceeded limits as controlled errors. Never treat an unexpected missing edge as successful completion. Use a step cap as defense in depth. Finalize node records and execution state consistently; later checkpointing commits the result and next-step state together.
+Treat missing edges, invalid executor output and exceeded limits as controlled errors. Never treat an unexpected missing edge as successful completion. Use a step cap as defense in depth. Finalize node records and execution state consistently; [checkpointing](../backend/04-durable-execution.md) commits the result and next-step state together.
 
 A condition preserves incoming data and returns its branch independently. With sample stock = 5, the path is n1 → n2 → n3 → n4 → n5; n6 is skipped. With stock = 20, n6 runs instead. Failure at n2 stops execution and leaves subsequent nodes skipped. Topological sorting is valid for dependency ordering but executing every node in that order would ignore conditional branch semantics.
 

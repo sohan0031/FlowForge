@@ -235,3 +235,11 @@ test("HTTP timeout includes resolution and transport", async () => {
     } }));
     await assert.rejects(handler(config, context()), { code: "HTTP_TIMEOUT" });
 });
+
+test("Retry-After raises the GET delay floor and excessive waits fail closed", async () => {
+    const handler = (retryAfter: string) => createHttpHandler(fixture({
+        async get() { return { status: 429, contentType: "application/json", body: Buffer.alloc(0), retryAfter }; }
+    }));
+    await assert.rejects(handler("2")(config, context()), { code: "HTTP_TRANSIENT", retryAfterMs: 2000 });
+    await assert.rejects(handler("3600")(config, context()), { code: "HTTP_RETRY_LATER" });
+});

@@ -37,7 +37,7 @@ export function productPayload(value: unknown): Json {
 
 export interface HttpTransport {
     resolve(host: string, signal: AbortSignal): Promise<string[]>;
-    get(url: URL, address: string, signal: AbortSignal): Promise<{ status: number; contentType: string; body: Buffer }>;
+    get(url: URL, address: string, signal: AbortSignal): Promise<{ status: number; retryAfter?: string; contentType: string; body: Buffer }>;
 }
 
 const transport: HttpTransport = {
@@ -63,7 +63,7 @@ const transport: HttpTransport = {
                 res.on("error", reject);
                 if (res.statusCode !== 200) {
                     res.destroy();
-                    reject(new NodeFailure("HTTP_STATUS", "Approved endpoint returned a non-success response"));
+                    reject(statusFailure(res.statusCode ?? 0, res.headers["retry-after"]));
                     return;
                 }
                 if (res.headers["content-encoding"] && res.headers["content-encoding"] !== "identity") {
@@ -93,6 +93,20 @@ const transport: HttpTransport = {
     }
 };
 
+function statusFailure(status: number, retryAfter?: string) {
+    if (![408, 429, 500, 502, 503, 504].includes(status)) {
+        return new NodeFailure("HTTP_STATUS", "Approved endpoint returned a non-success response");
+    }
+    let minimum = 0;
+    if (retryAfter) {
+        minimum = /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Math.max(0, Date.parse(retryAfter) - Date.now());
+        if (!Number.isFinite(minimum) || minimum > 4000) {
+            return new NodeFailure("HTTP_RETRY_LATER", "Endpoint requested a delay outside the retry policy");
+        }
+    }
+    return new NodeFailure("HTTP_TRANSIENT", "Approved endpoint temporarily unavailable", minimum);
+}
+
 export function createHttpHandler(client: HttpTransport = transport): HttpHandler {
     return async (config, context) => {
         if (config.method !== "GET" || !/^https:\/\/dummyjson\.com\/products\/[1-9]\d{0,5}$/.test(config.url) ||
@@ -109,7 +123,7 @@ export function createHttpHandler(client: HttpTransport = transport): HttpHandle
             }
             const response = await client.get(url, addresses[0]!, signal);
             signal.throwIfAborted();
-            if (response.status !== 200) throw new NodeFailure("HTTP_STATUS", "Approved endpoint returned a non-success response");
+            if (response.status !== 200) throw statusFailure(response.status, response.retryAfter);
             if (response.body.length > RUN_LIMITS.responseBytes) throw new NodeFailure("PAYLOAD_LIMIT", "HTTP response exceeds the allowed size");
             if (!/^application\/json(?:\s*;|$)/i.test(response.contentType)) {
                 throw new NodeFailure("INVALID_HTTP_RESPONSE", "Expected a JSON response");
@@ -121,6 +135,10 @@ export function createHttpHandler(client: HttpTransport = transport): HttpHandle
         } catch (cause) {
             if (signal.aborted) throw new NodeFailure("HTTP_TIMEOUT", "HTTP request timed out");
             if (cause instanceof NodeFailure) throw cause;
+            if (cause instanceof Error && "code" in cause &&
+                ["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "ETIMEOUT"].includes(String(cause.code))) {
+                throw new NodeFailure("HTTP_TRANSIENT", "Temporary connection failure");
+            }
             throw new NodeFailure("HTTP_FAILED", "Approved HTTP request failed");
         }
     };

@@ -95,6 +95,22 @@ export const executionDetailSchema =
 
         error: z.json(),
 
+        reliability: z.object({
+            generation: z.number().int().nonnegative(),
+            maxAttempts: z.number().int().positive(),
+            retryAt: nullableTimestampSchema,
+            retryId: z.uuid().nullable(),
+            retryOf: z.uuid().nullable(),
+            canRetry: z.boolean(),
+            attempts: z.array(z.object({
+                generation: z.number().int().positive(),
+                nodeId: z.string().nullable(),
+                startedAt: timestampSchema, endedAt: nullableTimestampSchema,
+                delayMs: z.number().int().nonnegative().nullable(),
+                failure: z.string().nullable()
+            })).max(420)
+        }).optional(),
+
         progress: executionProgressSchema
 
     });

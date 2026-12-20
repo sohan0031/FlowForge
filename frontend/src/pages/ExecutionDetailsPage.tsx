@@ -1,3 +1,4 @@
+import ExecutionAttempts from "../features/executions/ExecutionAttempts";
 import { activeStatus, executionPoll } from "../features/executions/execution.poll.ts";
 import { useEffect, useState } from "react";
 
@@ -507,6 +508,8 @@ function ExecutionDetailsContent({
                         />
 
                     </section>
+
+                    <ExecutionAttempts key={"attempts-" + state.execution.id} execution={state.execution} />
 
                     <NodeExecutionPanel
     key={state.execution.id}

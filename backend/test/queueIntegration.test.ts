@@ -1,3 +1,9 @@
+import { DirectExecutionService } from "../src/modules/executions/execution.run.js";
+import { spawn } from "node:child_process";
+import { backoff, claim, createJournal, renew } from "../src/modules/executions/execution.durable.js";
+import { NodeFailure } from "../src/modules/executions/execution.engine.js";
+import { createHttpHandler } from "../src/modules/executions/execution.http.js";
+import { executionService } from "../src/modules/executions/execution.service.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -233,4 +239,256 @@ test("Worker ignores direct runs and concurrent deliveries preserve terminal fai
     await consumeExecution(id, http);
     assert.equal(calls, 1);
     assert.deepEqual((await read(id)).error, failure.error);
+});
+
+
+const expire = (id: string) => prisma.execution.update({ where: { id }, data: { leaseUntil: new Date(0) } });
+async function pending() {
+    const workflow = await make();
+    const { id } = await acceptRun(workflow.ownerId, workflow.id, true);
+    await prisma.execution.update({ where: { id }, data: { maxAttempts: 3, backoffMs: 50 } });
+    return { workflow, id };
+}
+
+test("Exponential equal jitter stays bounded and caps at four seconds", () => {
+    assert.deepEqual([1, 2, 3].map(n => backoff(250, n, 0)), [125, 250, 500]);
+    assert.deepEqual([1, 2, 3].map(n => backoff(250, n, 0.5)), [187, 375, 750]);
+    assert.equal(backoff(1000, 12, 1), 4000);
+});
+
+test("Temporary HTTP status retries succeed, permanent errors fail once", async () => {
+    for (const status of [503, 403]) {
+        const { id, workflow } = await pending();
+        let calls = 0;
+        const http = createHttpHandler({
+            async resolve() { return ["8.8.8.8"]; },
+            async get() { return { status: calls++ === 0 ? status : 200, contentType: "application/json",
+                body: Buffer.from('{"id":1,"stock":3}') }; }
+        });
+        await consumeExecution(id, http);
+        const detail = await executionService.findById(workflow.ownerId, id);
+        assert.equal(detail.status, status === 503 ? "COMPLETED" : "FAILED");
+        assert.equal(calls, status === 503 ? 2 : 1);
+        const attempts = detail.reliability!.attempts.filter(a => a.nodeId === "http");
+        assert.equal(attempts.length, calls);
+        assert.equal(attempts[0]?.failure, status === 503 ? "HTTP_TRANSIENT" : "HTTP_STATUS");
+        assert.equal(detail.reliability?.canRetry, false);
+        await assert.rejects(acceptRun(workflow.ownerId, workflow.id, true, { retryOf: id }), { statusCode: 409 });
+    }
+});
+
+test("Expired owner cannot commit after a second claim, renewal prevents premature recovery", async () => {
+    const { id } = await pending();
+    const claims = await Promise.all([claim(id, true), claim(id, true)]);
+    assert.equal(claims.filter(Boolean).length, 1);
+    const first = claims.find(Boolean)!;
+    await renew(first);
+    assert.ok((await read(id)).leaseUntil! >= first.leaseUntil!);
+    await reconcileWorkerRuns();
+    assert.equal((await read(id)).status, "RUNNING");
+    const stale = createJournal(first);
+    await stale.start("start", null);
+    await expire(id);
+    await assert.rejects(renew(first), /ownership/);
+    await assert.rejects(stale.checkpoint("start", null, "http", []), /ownership/);
+    await Promise.all([reconcileWorkerRuns(), reconcileWorkerRuns()]);
+    const second = (await claim(id, true))!;
+    assert.equal(second.generation, 2);
+    await assert.rejects(stale.fail("start", { nodeId: "start", code: "FAILED", message: "late" }), /ownership/);
+    await expire(id);
+    await reconcileWorkerRuns();
+    const third = (await claim(id, true))!;
+    assert.equal(third.generation, 3);
+    await expire(id);
+    await reconcileWorkerRuns();
+    assert.equal((await read(id)).status, "FAILED");
+});
+
+test("Crash after branch commit resumes persisted path through Redis without replaying completed nodes", async () => {
+    const { id, workflow } = await pending();
+    const first = (await claim(id, true))!;
+    const journal = createJournal(first);
+    const product = { id: 1, stock: 4 };
+    await journal.start("start", null);
+    await journal.checkpoint("start", null, "http", []);
+    await journal.start("http", null);
+    await journal.checkpoint("http", product, "select", []);
+    await journal.start("select", product);
+    await journal.checkpoint("select", product, "condition", []);
+    await journal.start("condition", product);
+    await assert.rejects(journal.checkpoint("condition", product, "low", ["absent"]));
+    assert.deepEqual((await read(id)).checkpoint, { last: "select", next: "condition" });
+    await journal.checkpoint("condition", product, "low", ["high"]);
+    const previous = (await read(id)).nodeExecutions.find(n => n.nodeId === "http");
+    await prisma.workflow.update({ where: { id: workflow.id }, data: { definition: { nodes: [], edges: [] } } });
+    await expire(id);
+    await reconcileWorkerRuns();
+    const pub = createPublisher(config, prefix);
+    try { await Promise.all([pub.publish(id, 1), pub.publish(id)]); }
+    finally { await pub.close(); }
+    let calls = 0;
+    const worker = startWorker(config, prefix, job => consumeExecution(job, async () => { calls++; return product; }));
+    try { await until(async () => (await read(id)).status === "COMPLETED"); }
+    finally { await worker.close(); }
+    const row = await read(id);
+    assert.equal(calls, 0);
+    assert.equal(row.generation, 2);
+    assert.deepEqual(row.startedAt, first.startedAt);
+    assert.deepEqual(row.output, { data: product, message: "Restock" });
+    assert.deepEqual(row.nodeExecutions.find(n => n.nodeId === "http"), previous);
+    assert.equal(row.nodeExecutions.find(n => n.nodeId === "high")?.status, "SKIPPED");
+});
+
+test("Interrupted external operation is uncertain, fenced and never replayed", async () => {
+    const { id, workflow } = await pending();
+    let calls = 0;
+    await assert.rejects(consumeExecution(id, async () => {
+        calls++;
+        await expire(id);
+        await reconcileWorkerRuns();
+        return { id: 1, stock: 2 };
+    }), /ownership/);
+    await consumeExecution(id, async () => { calls++; return null; });
+    const detail = await executionService.findById(workflow.ownerId, id);
+    assert.equal(calls, 1);
+    assert.equal(detail.status, "FAILED");
+    assert.equal(detail.reliability?.canRetry, false);
+    assert.equal(detail.reliability?.attempts.at(-1)?.failure, "EXTERNAL_OUTCOME_UNKNOWN");
+    await assert.rejects(acceptRun(workflow.ownerId, workflow.id, true, { retryOf: id }), { statusCode: 409 });
+});
+
+test("Crash during backoff preserves attempt budget and does not extend deadline", async () => {
+    const { id } = await pending();
+    const first = (await claim(id, true))!;
+    const journal = createJournal(first);
+    await journal.start("start", null);
+    await journal.checkpoint("start", null, "http", []);
+    await journal.start("http", null);
+    assert.equal(await journal.retry("http", { code: "HTTP_TRANSIENT", message: "Busy", nodeId: "http" }), true);
+    await expire(id);
+    await reconcileWorkerRuns();
+    let calls = 0;
+    await consumeExecution(id, async () => { calls++; throw new NodeFailure("HTTP_TIMEOUT", "Timed out"); });
+    assert.equal(calls, 2);
+    assert.equal((await read(id)).status, "FAILED");
+    const other = await pending();
+    await claim(other.id, true);
+    await prisma.execution.update({ where: { id: other.id }, data: { startedAt: new Date(Date.now() - 31000) } });
+    await expire(other.id);
+    await reconcileWorkerRuns();
+    assert.equal((await read(other.id)).status, "FAILED");
+});
+
+test("Scoped keys deduplicate submissions and reject revision conflicts", async () => {
+    const workflow = await make();
+    const options = { key: "request-42" };
+    const submit = () => acceptRun(workflow.ownerId, workflow.id, true, options);
+    const [one, two] = await Promise.all([submit(), submit()]);
+    assert.equal(one.id, two.id);
+    await prisma.workflow.update({ where: { id: workflow.id }, data: { version: { increment: 1 } } });
+    await assert.rejects(submit(), { statusCode: 409 });
+    const other = await make();
+    const independent = await acceptRun(other.ownerId, other.id, true, options);
+    assert.notEqual(independent.id, one.id);
+    await finishInterrupted(one.id);
+    await finishInterrupted(independent.id);
+});
+
+test("Retry exhaustion permits exactly one owner-authorized child with the original snapshot", async () => {
+    const { id, workflow } = await pending();
+    let calls = 0;
+    await consumeExecution(id, async () => { calls++; throw new NodeFailure("HTTP_TIMEOUT", "Timed out"); });
+    assert.equal(calls, 3);
+    const detail = await executionService.findById(workflow.ownerId, id);
+    assert.equal(detail.reliability?.canRetry, true);
+    await prisma.workflow.update({ where: { id: workflow.id }, data: { definition: { nodes: [], edges: [] } } });
+    const tokens = new TokenService(readAuthConfig());
+    const owner = (await tokens.issueAccessToken(workflow.ownerId)).accessToken;
+    const other = (await tokens.issueAccessToken(randomUUID())).accessToken;
+    const server = createServer(createProductionApp(undefined, "queued"));
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const url = "http://127.0.0.1:" + address.port + "/api/executions/" + id + "/retry";
+    const call = (token: string) => fetch(url, { method: "POST", headers: { Authorization: "Bearer " + token } });
+    try {
+        assert.equal((await call(other)).status, 404);
+        const responses = await Promise.all([call(owner), call(owner)]);
+        assert.deepEqual(responses.map(r => r.status).sort(), [202, 409]);
+        const child = (await responses.find(r => r.status === 202)!.json()).data.executionId;
+        await consumeExecution(child, async () => ({ id: 1, stock: 3 }));
+        const result = await executionService.findById(workflow.ownerId, child);
+        assert.equal(result.status, "COMPLETED");
+        assert.equal(result.reliability?.retryOf, id);
+        assert.equal(result.reliability?.attempts.some(a => a.nodeId === "start"), false);
+        assert.equal((await read(id)).status, "FAILED");
+        assert.equal((await executionService.findById(workflow.ownerId, id)).reliability?.retryId, child);
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+test("A worker process exits after committing the trigger and a fresh worker resumes the same run", async () => {
+    const { id } = await pending();
+    const namespace = "crash-" + randomUUID();
+    const script = [
+        'import { startWorker } from "./src/modules/executions/bull.queue.ts";',
+        'import { workerConfig } from "./src/config/queue.ts";',
+        'import { claim, createJournal } from "./src/modules/executions/execution.durable.ts";',
+        'setTimeout(() => process.exit(2), 12000);',
+        'startWorker(workerConfig(), process.argv[1], async id => {',
+        '    if (id !== process.argv[2]) return;',
+        '    const journal = createJournal(await claim(id, true));',
+        '    await journal.start("start", null);',
+        '    await journal.checkpoint("start", null, "http", []);',
+        '    process.exit(17);',
+        '});'
+    ].join("\n");
+    const child = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "--eval", script, namespace, id],
+        { stdio: ["ignore", "ignore", "inherit"], windowsHide: true });
+    const [exit] = await once(child, "exit");
+    assert.equal(exit, 17);
+    const before = await read(id);
+    assert.deepEqual(before.checkpoint, { last: "start", next: "http" });
+    assert.ok(Math.abs(before.startedAt!.getTime() - Date.now()) < 15000);
+    await expire(id);
+    const worker = startWorker(config, namespace, job => consumeExecution(job, async () => ({ id: 1, stock: 5 })));
+    try { await until(async () => (await read(id)).status === "COMPLETED"); }
+    finally { await worker.close(); }
+    const result = await read(id);
+    assert.equal(result.generation, 2);
+    assert.equal(await prisma.executionAttempt.count({ where: { executionId: id, nodeId: "start" } }), 1);
+});
+
+test("Invalid persisted graph is terminal without a recovery loop", async () => {
+    const { id } = await pending();
+    await prisma.execution.update({ where: { id }, data: { workflowSnapshot: { nodes: [], edges: [] } } });
+    await consumeExecution(id, async () => assert.fail("unexpected HTTP"));
+    await reconcileWorkerRuns();
+    const result = await read(id);
+    assert.equal(result.status, "FAILED");
+    assert.equal(result.generation, 1);
+    assert.equal((result.error as { code: string }).code, "INVALID_WORKFLOW");
+});
+
+test("Direct terminal responses and manual retries replay only the matching idempotency key", async () => {
+    const workflow = await make();
+    let failing = true;
+    let calls = 0;
+    const service = new DirectExecutionService(async () => {
+        calls++;
+        if (failing) throw new NodeFailure("HTTP_TRANSIENT", "Temporary failure");
+        return { id: 1, stock: 3 };
+    });
+    const execute = () => service.execute(workflow.ownerId, workflow.id, { key: "same-key" });
+    const original = await execute();
+    assert.equal(original.status, "FAILED");
+    assert.equal((await execute()).id, original.id);
+    assert.equal(calls, original.reliability?.maxAttempts);
+    failing = false;
+    const retry = () => service.execute(workflow.ownerId, workflow.id, { key: "same-key", retryOf: original.id });
+    const child = await retry();
+    assert.equal(child.status, "COMPLETED");
+    assert.notEqual(child.id, original.id);
+    assert.equal((await retry()).id, child.id);
+    assert.equal(calls, original.reliability!.maxAttempts + 1);
 });

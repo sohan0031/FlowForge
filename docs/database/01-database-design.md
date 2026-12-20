@@ -163,7 +163,7 @@ PostgreSQL can choose a sequential scan for small tables. Index effectiveness mu
 
 The existing shared client is in `backend/src/config/database.ts`. The PostgreSQL adapter has a provisional maximum of five pooled connections per backend process and a 5,000 ms connection timeout. Pool capacity is not equivalent to concurrent HTTP user capacity.
 
-Module 5.7 connects and verifies PostgreSQL before listening for HTTP traffic, and closes the HTTP listener before disconnecting Prisma during graceful shutdown. The health endpoint remains an application-liveness check, not a database-readiness probe. Background worker lifecycle handling and cloud connection sizing remain future work.
+Module 5.7 connects and verifies PostgreSQL before listening for HTTP traffic, and closes the HTTP listener before disconnecting Prisma during graceful shutdown. The health endpoint remains an application-liveness check, not a database-readiness probe. See [background worker lifecycle](../backend/03-background-execution.md). Cloud connection sizing remains future work.
 
 ## Verification and development fixtures
 
@@ -211,3 +211,7 @@ CHECK constraint.
 
 Concurrency regression tests use independent database
 operations and targeted cleanup of temporary fixtures.
+
+## Execution durability (Modules 12–13)
+
+The optional execution_outbox record identifies queued runs. Execution generation and lease expiry fence worker transactions. The checkpoint stores the last completed node and its selected successor. Completed output stays in node_executions. The execution_attempts table records each claim and node attempt, timing, failure code and scheduled delay. A unique request digest scopes submission keys across workflows by owner and operation. A unique retry_of column allows one child per original execution. See [backup, recovery and upgrade procedures](../backend/04-durable-execution.md).

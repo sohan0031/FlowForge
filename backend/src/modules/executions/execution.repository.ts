@@ -1,3 +1,4 @@
+import { transient } from "./execution.durable.js";
 import { prisma } from
     "../../config/database.js";
 
@@ -108,10 +109,23 @@ export type ExecutionSummary =
     }>;
 
 
+interface Reliability {
+    generation: number;
+    retryAt: Date | null;
+    retryOf: string | null;
+    retryId: string | null;
+    canRetry: boolean;
+    maxAttempts: number;
+    attempts: {
+        nodeId: string | null; generation: number; startedAt: Date; endedAt: Date | null;
+        failure: string | null; delayMs: number | null;
+    }[];
+}
+
 export type ExecutionDetail =
     Prisma.ExecutionGetPayload<{
         select: typeof executionDetailSelect;
-    }>;
+    }> & { reliability?: Reliability };
 
 
 export type NodeExecutionDetail =
@@ -330,7 +344,7 @@ export class ExecutionRepository {
 
     ): Promise<ExecutionDetail | null> {
 
-        return this.db.execution.findFirst({
+        const result = await this.db.execution.findFirst({
 
             where: {
 
@@ -344,9 +358,22 @@ export class ExecutionRepository {
 
             },
 
-            select: executionDetailSelect
-
+            select: {
+                ...executionDetailSelect, generation: true, retryAt: true, retryOf: true, maxAttempts: true,
+                checkpoint: true, workflow: { select: { deletedAt: true } },
+                attempts: { orderBy: { id: "asc" }, select: { generation: true, nodeId: true,
+                    startedAt: true, endedAt: true, failure: true, delayMs: true } }
+            }
         });
+        if (!result) return null;
+        const { generation, retryAt, retryOf, maxAttempts, checkpoint, workflow, attempts, ...detail } = result;
+        const failure = detail.error as { code?: string } | null;
+        const eligible = detail.status === "FAILED" && !retryOf && !!checkpoint && transient(failure?.code ?? "");
+        const retry = eligible ? await this.db.execution.findFirst({
+            where: { retryOf: executionId, workflow: { ownerId } }, select: { id: true }
+        }) : null;
+        return { ...detail, reliability: { generation, retryAt, retryOf, maxAttempts, attempts,
+            retryId: retry?.id ?? null, canRetry: eligible && !retry && !workflow.deletedAt } };
 
     }
 

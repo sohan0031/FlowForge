@@ -430,9 +430,10 @@ export function createExecutionApi(
     }
 
 
-    async function execute(workflowId: string, signal?: AbortSignal): Promise<RunResult> {
+    async function submit(workflowId: string, signal?: AbortSignal, parent?: string): Promise<RunResult> {
         const id = validateResourceId(workflowId, "workflow");
-        return client.requestData("/api/workflows/" + id + "/execute", value => {
+        const path = parent === undefined ? "/api/workflows/" + id + "/execute" : buildExecutionPath(parent) + "/retry";
+        return client.requestData(path, value => {
             const accepted = acceptedRun.safeParse(value);
             if (accepted.success && sameId(accepted.data.workflowId, id)) {
                 return { id: accepted.data.executionId, workflowId: id, status: accepted.data.status };
@@ -446,7 +447,8 @@ export function createExecutionApi(
 
     return {
 
-        execute,
+        execute: (workflowId: string, signal?: AbortSignal) => submit(workflowId, signal),
+        retry: (parent: string, workflowId: string, signal?: AbortSignal) => submit(workflowId, signal, parent),
         list,
 
         get,

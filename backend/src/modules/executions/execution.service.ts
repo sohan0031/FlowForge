@@ -386,6 +386,7 @@ export class ExecutionService {
             output: execution.output,
 
             error: execution.error,
+            ...(execution.reliability ? { reliability: execution.reliability } : {}),
 
             progress
 

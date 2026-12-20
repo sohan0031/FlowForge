@@ -1,4 +1,4 @@
-import { acceptRun } from "./execution.run.repository.js";
+import { acceptRun, retryWorkflow } from "./execution.run.repository.js";
 import { z } from "zod";
 import { parseRequest } from "../../common/validation/parseRequest.js";
 import { resourceIdParamsSchema } from "../../common/validation/common.schemas.js";
@@ -57,20 +57,25 @@ export function createExecutionRouter(
 
 
     if (direct) {
-        router.post("/workflows/:id/execute", preventCaching, authenticate, async (req, res) => {
+        const submit = (retry: boolean): RequestHandler => async (req, res) => {
             const ownerId = requireAuthenticatedUserId(res);
             const { id } = parseRequest(resourceIdParamsSchema, req.params);
             parseRequest(z.strictObject({}), req.body === undefined ? {} : req.body);
+            const key = parseRequest(z.string().regex(/^[A-Za-z0-9._-]{1,128}$/).optional(), req.get("Idempotency-Key"));
+            const workflowId = retry ? await retryWorkflow(ownerId, id) : id.toLowerCase();
+            const options = { ...(key ? { key } : {}), ...(retry ? { retryOf: id.toLowerCase() } : {}) };
             if (queued) {
-                const run = await acceptRun(ownerId, id, true);
+                const run = await acceptRun(ownerId, workflowId, true, options);
                 res.status(202).json({ success: true, data: {
-                    executionId: run.id, workflowId: id, status: "PENDING"
+                    executionId: run.id, workflowId, status: "PENDING"
                 } });
                 return;
             }
-            const execution = await direct.execute(ownerId, id);
+            const execution = await direct.execute(ownerId, workflowId, options);
             res.status(201).json({ success: true, data: execution });
-        });
+        };
+        router.post("/workflows/:id/execute", preventCaching, authenticate, submit(false));
+        router.post("/executions/:id/retry", preventCaching, authenticate, submit(true));
     }
 
     // GET /api/workflows/:id/executions
