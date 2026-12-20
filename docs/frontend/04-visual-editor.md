@@ -8,7 +8,7 @@ Open an owned workflow and choose **Open visual editor**. The authenticated rout
 2. Configure the manual trigger, approved product GET, top-level field selection, typed condition or message output. **Apply changes** updates the local graph. **Reset** restores the last applied values.
 3. Use the handles or choose a source, a branch when applicable, **Connect to** and **Connect**. Conditions require distinct true and false destinations. Both paths use the same graph rules. The editor rejects joins, duplicate connections, cycles and invalid ports.
 4. Select a node or edge and use **Delete selected** or Delete on the canvas. Removing nodes removes incident edges. Changing selection or deleting with pending configuration requires an explicit decision. Invalid fields stay editable.
-5. **Save workflow** persists the entire graph including coordinates. Structurally acceptable incomplete configurations can remain DRAFT. **Save and validate** saves first. **Validate workflow** checks the saved revision. READY describes server validation only. Execution is planned.
+5. **Save workflow** persists the entire graph including coordinates. Structurally acceptable incomplete configurations can remain DRAFT. **Save and validate** saves first. **Validate workflow** checks the saved revision. READY describes server validation only. Use **Run saved workflow** for READY graphs containing trigger, HTTP and output nodes. Transform and condition execution arrive in Module 11.
 
 ## Changes, conflicts and sessions
 

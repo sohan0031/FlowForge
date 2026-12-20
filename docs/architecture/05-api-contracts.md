@@ -2,8 +2,7 @@
 
 **Status:** Authentication, workflow management,
 execution history retrieval, and versioned workflow
-updates are implemented. Execution initiation and
-processing remain planned.
+updates are implemented, along with direct execution for manual trigger, restricted GET and output nodes.
 
 [Architecture index](README.md) | [Current REST API Implementation](../backend/01-rest-api-implementation.md)
 
@@ -95,6 +94,8 @@ sequenceDiagram
 ```
 
 The request waits for bounded execution. A recorded node failure is a FAILED execution, not necessarily an HTTP server failure: return 201 if the run was successfully created and its outcome persisted. Infrastructure exceptions are handled separately. Set a total deadline that fits deployment request limits; do not run unbounded workflows in this mode. Avoid holding a DB transaction open during external calls.
+
+The direct endpoint accepts an empty JSON object or no body and returns the same execution detail representation as GET with HTTP 201 for either terminal run status. A structurally valid graph using Module 11 node types returns 422 UNSUPPORTED_NODE_TYPE before creating a run. The server captures the latest owned saved revision at acceptance. See [bounds and recovery](../backend/02-direct-execution.md).
 
 ## Background execution (later)
 

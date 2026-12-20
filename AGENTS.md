@@ -22,3 +22,7 @@ FlowForge lets users visually build, save, run and inspect private workflows. Pr
 - Use the package scripts in [README](README.md) and the current status file. Add regression tests. Never remove, skip or weaken meaningful assertions to obtain a pass. Backend pre-scripts can generate Prisma files. Database integration tests require a **confirmed isolated test database**. Existing local development guards alone do not prove isolation. Never bypass them.
 - Review tracked and untracked changes and run `git diff --check`. Never discard user work, force-push, commit, push or deploy without explicit authorization.
 - Each implementation milestone needs acceptance evidence, relevant type checks, tests, lint/build checks, security and failure-path review and synchronized documentation. Update PROJECT_STATUS.md after meaningful milestones and ROADMAP.md when status changes. Distinguish implemented, automatically tested, manually verified, committed and deployed. Report pending checks and failures explicitly. Follow SRS §8 for formal completion.
+
+## Working policy
+
+- Skip agent-driven browser verification unless requested. The project owner performs manual browser verification. Preserve automated testing and engineering quality. Keep completion reports concise and avoid repeated repository audits or architecture explanations.

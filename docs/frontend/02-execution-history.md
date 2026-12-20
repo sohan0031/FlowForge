@@ -61,10 +61,4 @@ Execution history currently uses manual refresh.
 
 ## Current Limitations
 
-The execution engine has not yet been implemented.
-
-The interface reads existing execution records from
-the backend and does not initiate workflow runs.
-
-Temporary development fixtures are used for manual
-verification and removed after testing.
+The visual editor can initiate supported direct runs. A terminal response links to its persisted execution detail. The history interface displays recorded outcomes and supports manual refresh. Transform and condition execution, queues and retries remain upcoming.

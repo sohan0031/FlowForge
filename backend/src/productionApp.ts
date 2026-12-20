@@ -1,3 +1,4 @@
+import { directExecutionService } from "./modules/executions/execution.run.js";
 import type { Express } from "express";
 
 import "./config/env.js";
@@ -63,7 +64,8 @@ export function createProductionApp(): Express {
     // Execution history API.
     const executionRouter = createExecutionRouter(
         authenticate,
-        executionService
+        executionService,
+        directExecutionService
     );
 
     return createApp({

@@ -425,8 +425,19 @@ export function createExecutionApi(
     }
 
 
+    async function execute(workflowId: string, signal?: AbortSignal): Promise<ExecutionDetail> {
+        const id = validateResourceId(workflowId, "workflow");
+        return client.requestData("/api/workflows/" + id + "/execute", value => {
+            const parsed = executionDetailSchema.safeParse(value);
+            if (!parsed.success || !sameId(parsed.data.workflowId, id) ||
+                !["COMPLETED", "FAILED"].includes(parsed.data.status)) throw invalidApiResponse();
+            return parsed.data;
+        }, { method: "POST", body: {}, signal, timeoutMs: 45_000 });
+    }
+
     return {
 
+        execute,
         list,
 
         get,

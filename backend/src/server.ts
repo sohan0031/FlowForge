@@ -1,3 +1,4 @@
+import { Client } from "pg";
 import { createServer } from "node:http";
 import { once } from "node:events";
 
@@ -12,6 +13,21 @@ const SHUTDOWN_TIMEOUT_MS = 10000;
 const server = createServer();
 
 let isShuttingDown = false;
+let executionLock: Client | undefined;
+
+// Hold a dedicated session lock before reconciling runs. The direct MVP
+// permits one serving API process per database.
+async function acquireExecutionLock() {
+    const client = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+    executionLock = client;
+    client.on("error", () => {
+        console.error("Direct execution database lock lost");
+        process.exit(1);
+    });
+    await client.connect();
+    const { acquireDirectExecutionLock } = await import("./modules/executions/execution.run.repository.js");
+    await acquireDirectExecutionLock(client);
+}
 
 
 // Gracefully stop the application.
@@ -62,6 +78,7 @@ async function shutdown(
 
         // Release database connections.
         await prisma.$disconnect();
+        await executionLock?.end();
 
         console.log("Database connections closed.");
 
@@ -103,6 +120,10 @@ async function start(): Promise<void> {
 
         console.log("PostgreSQL connected successfully.");
 
+        const { reconcileInterruptedExecutions } = await import("./modules/executions/execution.run.js");
+        await acquireExecutionLock();
+        await reconcileInterruptedExecutions();
+
         // Start HTTP server.
         const listening = once(server, "listening");
 
@@ -138,6 +159,7 @@ async function start(): Promise<void> {
 
         try {
             await prisma.$disconnect();
+            await executionLock?.end();
         } catch {
             console.error(
                 "Failed to release database connections."

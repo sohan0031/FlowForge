@@ -54,6 +54,7 @@ const protectedRoutes = [
     ["POST", "/api/workflows"],
 
     ["GET", "/api/workflows"],
+    ["POST", `/api/workflows/${WORKFLOW_ID}/execute`],
 
     ["GET", `/api/workflows/${WORKFLOW_ID}`],
 

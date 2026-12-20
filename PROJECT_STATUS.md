@@ -1,36 +1,33 @@
 # FlowForge handover
 
-2026-12-20 · branch **main** · V0.5 functional workflow automation MVP in progress
+2026-12-20 · branch main · V0.5 functional workflow automation MVP in progress
 
-The visual editor through **Module 9.6** is implemented and verified locally. The input checkpoint for 9.5–9.6 was `147b414` (9.4 and continuity documents), following `053459d`. Use `git log -2 --oneline` and `git status -sb` for the final checkpoint and any subsequent work. No push or deployment. Module 10 has not begun.
+Module 10 direct execution is implemented and verified. Module 9 commits 147b414 and 07eb88a were pushed to the existing GitHub origin/main by fast-forward. Module 10 is a local checkpoint awaiting review. See git log and git status for exact HEAD.
 
 ## Current capabilities
 
-- Modules 1–8 provide the modular Express/Prisma API, JWT authentication and owner-scoped workflows, soft deletion, keyset pagination, saved graph validation, versioned writes, React workspace and existing execution-history inspection.
-- [Module 9](docs/frontend/04-visual-editor.md) adds authenticated React Flow editing, palette drop and buttons, selection, movement, connections, keyboard controls, removal and five node forms. Draft and READY saves preserve metadata and use expectedVersion. The editor guards pending forms, in-app navigation, sign-out and browser unload. Conflicts require confirmed reload. See [revision contract](docs/architecture/05-api-contracts.md).
-- Current risks include in-memory token expiry, browser-dependent unload prompts and no durable local draft or merge. A validation result reflects the checked revision. A later remote change is detected on the next version check. Never weaken ownership, URL or graph rules.
-- Execution history reads existing data. Run initiation, runtime handlers, interruption reconciliation, workers, retries, recovery, triggers, production hardening, monitoring and deployment remain pending.
+- Modules 1–9 provide authenticated workflow CRUD, versioned persistence, the five-type visual editor, graph validation and navigation protection.
+- Module 10 adds direct manual runs for trigger, approved product HTTP GET and output. The server locks the owned workflow when capturing the validated graph, persists run/node lifecycle and results, and exposes terminal details through existing history routes. Invalid or unavailable handlers return 422. The editor can run clean READY supported graphs.
+- The [direct execution guide](docs/backend/02-direct-execution.md) records destination checks, payload and time bounds, concurrency limits, startup interruption reconciliation and the single-API database lock. No schema migration was required.
+- Module 11 adds transform and condition runtime handlers. Queues, retry policies, checkpoints, triggers and deployment remain future milestones.
 
-## Latest verification
+## Verification
 
-All 345 automated tests passed on 2026-12-20. The commands ran with npm.cmd on Windows.
+All 362 tests passed in this assignment. Previous Module 9 baseline was 345.
 
-| Directory | Verification | Result |
+| Suite | Command | Result |
 |---|---|---|
-| backend | npm run db:deploy | Both existing migrations applied on a new isolated PostgreSQL 19 cluster only |
-| backend | npm test, npm run test:db, npm run build | 132 backend and 29 database tests passed, build passed |
-| frontend | npm run test:typecheck, npm run test:ui:typecheck, npm run lint | Passed |
-| frontend | npm test, npm run test:ui | 129 unit/API and 55 UI tests passed |
-| frontend | npm run build | Passed with a react-compiler-runtime “use no memo” bundler warning |
+| Backend | npm test | 140 passed |
+| Isolated database | npm run test:db | 29 existing + 7 direct execution passed |
+| Frontend unit/API | npm test | 130 passed |
+| Frontend UI | npm run test:ui | 56 passed |
+| Backend | npm run db:deploy, npm run build, npx tsc -p test/tsconfig.json | Passed |
+| Frontend | npm run test:typecheck, npm run test:ui:typecheck, npm run lint, npm run build | Passed |
 
-No known failing tests. Historical baselines only — Module 8 reported 287. Module 9.4 had 331 declared and 170 frontend passes following the accessible label fix. Do not add focused reruns to totals.
-
-The [manual browser checks](docs/frontend/03-testing.md) used an isolated synthetic account and real API. A six-node, five-edge workflow saved READY at v2. A second session advanced to v3. The first retained stale edits on conflict, explicitly reloaded, moved a node and reopened v4 after Save and leave. The stored JSONB and metadata were inspected. Desktop, tablet and phone viewport widths were checked in the in-app browser. Cross-browser, physical-device and automated browser coverage remain open.
-
-The test cluster ran on a separate loopback port with a verified temporary data directory. Test servers and cluster were stopped. Existing personal database and migration state remain unverified. Never run integration tests without independently confirming isolation. Local name and role guards alone are insufficient.
+Both migrations applied on a new PostgreSQL 19 cluster on loopback port 56440. The actual temporary data directory was verified before executing database tests. The isolated cluster was stopped successfully and its temporary password file removed. Existing databases were untouched. HTTP fixtures were deterministic. Live outbound HTTP and browser verification remain manual checks for the project owner under AGENTS.md. Frontend build retains the dependency directive warning. Follow the checklist in the direct execution guide.
 
 ## Resume
 
-Read [AGENTS](AGENTS.md), [roadmap](ROADMAP.md), [SRS](FlowForge-SRS-v0.1.md), [architecture](docs/architecture/README.md), [database](docs/database/01-database-design.md) and [authentication](docs/authentication/01-authentication.md). Inspect tracked and untracked work before editing.
+Read [AGENTS](AGENTS.md), [roadmap](ROADMAP.md), [SRS](FlowForge-SRS-v0.1.md), [engine design](docs/architecture/04-workflow-engine-design.md) and [API contracts](docs/architecture/05-api-contracts.md). Inspect Git status before editing.
 
-Next proposed milestone after authorization is [Module 10](docs/architecture/04-workflow-engine-design.md). Resolve direct execution deadlines, payload budgets, runtime destination safety, redaction and interruption handling before enabling runs. Later decisions include missing-field semantics, safe retry policies, trigger verification, session restoration, retention and hosting.
+Module 11 is next after review. Extend the typed handler registry and validated graph traversal to top-level field selection, typed condition predicates and one selected branch. Preserve output propagation, skipped nodes, safety bounds, ownership and snapshot behavior. Secure session restoration and durable retries remain later work.

@@ -9,7 +9,7 @@ mounted in the production application.
 Module 8.9 adds database-compatible text validation
 and atomic optimistic concurrency control.
 
-The workflow execution engine remains planned.
+The [direct execution engine](02-direct-execution.md) supports manual trigger, restricted HTTP GET and output.
 
 ## 2. Technology Stack
 
@@ -48,6 +48,7 @@ flowchart TD
 | PUT | `/api/workflows/:id` | Yes | 200 |
 | DELETE | `/api/workflows/:id` | Yes | 204 |
 | POST | `/api/workflows/:id/validate` | Yes | 200 |
+| POST | `/api/workflows/:id/execute` | Yes | 201 |
 | GET | `/api/workflows/:id/executions` | Yes | 200 |
 | GET | `/api/executions/:id` | Yes | 200 |
 | GET | `/api/executions/:id/nodes` | Yes | 200 |
@@ -304,7 +305,7 @@ Node results are ordered by node ID.
 
 The history APIs currently read stored records.
 Actual execution creation and processing will be
-implemented with the execution engine.
+implemented for direct runs by the execution engine.
 
 ## 9. Security Controls
 
@@ -374,7 +375,7 @@ verified in the target development environment.
 
 ## 11. Next Milestone
 
-Module 10 — Graph-based workflow execution engine. The [Module 9 editor](../frontend/04-visual-editor.md) now uses existing get, update and validation endpoints.
+Module 11 — Conditional branching and transformation.
 
 The editor will integrate with the existing authenticated
 workflow APIs, graph validation, and versioned updates.

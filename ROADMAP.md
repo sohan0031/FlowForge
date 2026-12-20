@@ -15,7 +15,7 @@ The [SRS §§2–8](FlowForge-SRS-v0.1.md) defines scope, priorities, user journ
 | 7 Authentication and Authorization | JWT, password controls, rate limits and ownership implemented (FR-01–02, 05, NFR-05) |
 | 8 React Frontend Development | Protected dashboard, CRUD, metadata conflicts, validation and historical inspection implemented (FR-01–02, 05–08, 26–29, 37) |
 
-These are implementation milestones. Full release acceptance still requires evidence for the applicable SRS journeys. The SRS header predates implementation. Module 9 supersedes the earlier editor plans in the Module 8 documentation. The design includes execution creation while the current execution routes only read history. Optimistic concurrency is distinct from optional version history.
+These are implementation milestones. Full release acceptance still requires evidence for the applicable SRS journeys. The SRS header predates implementation. Module 9 supersedes the earlier editor plans in the Module 8 documentation. Module 10 adds direct execution alongside history retrieval. Optimistic concurrency is distinct from optional version history.
 
 ## V0.5 — Functional workflow automation MVP
 
@@ -30,15 +30,17 @@ These are implementation milestones. Full release acceptance still requires evid
 | 9.5 Persistence, validation and navigation protection · verified | Integrate existing versioned PUT, saved validation and router with 9.4 | FR-05, 07, 15–16, 31, NFR-07, 10, 14 | Reload saved graph and metadata. Test 409 without silent overwrite, failed saves, duplicate requests, back/exit, unapplied fields and expiry. Never label stale validation as current |
 | 9.6 Editor integration and verification · verified | Verify palette drag, integrate 9.5 with API and document editor | FR-05–08, 11–16, 31–32, 37, NFR-04, 10, 13–14 | Browser journey from sign-in to graph reload, two-client conflict, ownership denial, keyboard and responsive checks, supported browser list and isolated DB verification |
 
-9.5–9.6 verified on 2026-12-20 — 345 automated tests passed, plus an authenticated browser journey with isolated PostgreSQL, two sessions, conflict recovery and three viewport sizes. [Editor guide](docs/frontend/04-visual-editor.md). Module 10 has not begun.
+9.5–9.6 verified on 2026-12-20 — 345 automated tests passed, plus an authenticated browser journey with isolated PostgreSQL, two sessions, conflict recovery and three viewport sizes. [Editor guide](docs/frontend/04-visual-editor.md). That checkpoint was pushed to origin/main before work on Module 10.
 
 Historical 9.4 evidence on 2026-12-20 — 7 focused panel tests, 127 unit/API and 43 UI tests passed (focused cases included in UI total). Output panel browser smoke check passed. See [handover](PROJECT_STATUS.md) for boundaries and build warning.
 
-### 10 — Graph-based workflow execution engine · pending
+### 10 — Graph-based workflow execution engine · implemented
 
 Build on 9.6, validator and Prisma. Capture the validated owned revision, create run/node records, coordinate bounded typed handlers for trigger, restricted HTTP and output, expose manual run controls and persist sanitized results. Keep external calls outside transactions. Reconcile interrupted runs at restart.
 
 **FR-05, 15–19, 21–22, 26–28, 31–34 · NFR-04–09, 14–15.** Test direct creation (201), invalid graph rejection (422), cross-owner denial, stable snapshots during edits, deterministic linear flow, timeout, blocked destinations, redirects and oversized responses using controlled fixtures. Failure stops dependents and never yields false success.
+
+Module 10 implements the manual trigger, restricted product GET and output handlers. Valid graphs containing transform or condition nodes return 422 until Module 11. See [execution implementation](docs/backend/02-direct-execution.md) and [verification evidence](PROJECT_STATUS.md).
 
 ### 11 — Conditional branching and transformation · configuration only
 

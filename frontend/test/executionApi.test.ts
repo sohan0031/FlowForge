@@ -808,3 +808,13 @@ test("Rejects invalid identifiers before making requests", async () => {
     assert.equal(requests.length, 0);
 
 });
+test("Manual execution posts to the owned workflow path and validates terminal response", async () => {
+    const { api, requests } = createMockApi(executionDetail);
+    const controller = new AbortController();
+    assert.deepEqual(await api.execute(WORKFLOW_ID, controller.signal), executionDetail);
+    assert.deepEqual(requests, [{ path: "/api/workflows/" + WORKFLOW_ID + "/execute", method: "POST", signal: controller.signal }]);
+    for (const response of [{ ...executionDetail, workflowId: OTHER_ID },
+        { ...executionDetail, status: "RUNNING" }]) {
+        await assert.rejects(createMockApi(response).api.execute(WORKFLOW_ID), { code: "INVALID_RESPONSE" });
+    }
+});

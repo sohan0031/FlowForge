@@ -1,3 +1,8 @@
+import { z } from "zod";
+import { parseRequest } from "../../common/validation/parseRequest.js";
+import { resourceIdParamsSchema } from "../../common/validation/common.schemas.js";
+import { requireAuthenticatedUserId } from "../../common/auth/auth-context.js";
+import type { DirectExecutionService } from "./execution.run.js";
 import { Router } from "express";
 
 import type {
@@ -38,7 +43,8 @@ export function createExecutionRouter(
 
     authenticate: RequestHandler,
 
-    service: ExecutionControllerService
+    service: ExecutionControllerService,
+    direct?: Pick<DirectExecutionService, "execute">
 
 ): Router {
 
@@ -47,6 +53,16 @@ export function createExecutionRouter(
     const controller =
         new ExecutionController(service);
 
+
+    if (direct) {
+        router.post("/workflows/:id/execute", preventCaching, authenticate, async (req, res) => {
+            const ownerId = requireAuthenticatedUserId(res);
+            const { id } = parseRequest(resourceIdParamsSchema, req.params);
+            parseRequest(z.strictObject({}), req.body === undefined ? {} : req.body);
+            const execution = await direct.execute(ownerId, id);
+            res.status(201).json({ success: true, data: execution });
+        });
+    }
 
     // GET /api/workflows/:id/executions
 

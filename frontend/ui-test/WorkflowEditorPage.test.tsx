@@ -804,3 +804,31 @@ test("Leaving during validation aborts it without fetching a stale revision", as
     await act(async () => finish());
     expect(mocks.requestData).toHaveBeenCalledTimes(2);
 });
+
+test("Runs a clean supported workflow once and links to its persisted execution", async () => {
+    mocks.authenticated = true;
+    const ready: WorkflowDetail = { ...workflow, status: "READY", definition: {
+        nodes: [...workflow.definition.nodes, {
+            id: "out", type: "output", label: "Output", position: { x: 1, y: 0 }, config: { message: "Done" }
+        }], edges: [{ id: "e", source: "n1", target: "out" }]
+    } };
+    mocks.requestData.mockReset().mockImplementationOnce((_path, decode) => decode(ready));
+    renderEditor();
+    const control = await screen.findByRole<HTMLButtonElement>("button", { name: "Run saved workflow" });
+    let finish!: () => void;
+    const id = "33333333-3333-4333-8333-333333333333";
+    mocks.requestData.mockImplementationOnce((_path, decode) => new Promise(resolve => {
+        finish = () => resolve(decode({ id, workflowId: workflow.id, status: "COMPLETED",
+            createdAt: workflow.createdAt, startedAt: workflow.createdAt, completedAt: workflow.createdAt,
+            output: { message: "Done" }, error: null,
+            progress: { completedNodes: 2, failedNodes: 0, skippedNodes: 0, totalNodes: 2 } }));
+    }));
+    await userEvent.click(control);
+    expect(button("Running…").disabled).toBe(true);
+    await userEvent.click(button("Running…"));
+    expect(mocks.requestData).toHaveBeenCalledTimes(2);
+    await act(async () => finish());
+    expect(screen.getByRole("link", { name: "View execution" }).getAttribute("href")).toBe("/executions/" + id);
+    await click("Add HTTP request");
+    expect(button("Run saved workflow").disabled).toBe(true);
+});

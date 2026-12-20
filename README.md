@@ -6,9 +6,9 @@ FlowForge is a full-stack workflow automation platform being developed around a 
 
 ## Current Status
 
-Modules 1–9 include an authenticated [React Flow editor](docs/frontend/04-visual-editor.md)
+Modules 1–10 include an authenticated [React Flow editor](docs/frontend/04-visual-editor.md)
 with versioned graph saves, server readiness validation and navigation protection.
-The execution engine, background workers and deployment are upcoming.
+Direct execution supports manual trigger, restricted product GET and output. Conditional branching and transformation are the next milestone.
 See the [handover](PROJECT_STATUS.md) and [roadmap](ROADMAP.md).
 
 ## Implemented Features
@@ -29,8 +29,7 @@ See the [handover](PROJECT_STATUS.md) and [roadmap](ROADMAP.md).
 - Centralized error handling and request validation.
 - Automated backend, database, frontend, and UI tests.
 
-Execution history currently displays existing records.
-The execution engine is not yet implemented.
+The editor can run a supported saved workflow and link to its persisted execution. See [direct execution](docs/backend/02-direct-execution.md).
 
 ## Technology Stack
 
@@ -58,7 +57,7 @@ flowchart TD
     SERVICES --> REPO[Repositories]
     REPO --> PRISMA[Prisma ORM]
     PRISMA --> DB[(PostgreSQL)]
-    SERVICES -. Planned .-> ENGINE[Workflow Execution Engine]
+    SERVICES --> ENGINE[Workflow Execution Engine]
     ENGINE -. Planned .-> QUEUE[Background Job Queue]
     QUEUE -. Planned .-> WORKERS[Workers]
     WORKERS -. Planned .-> DB
@@ -194,15 +193,15 @@ GET /api/health
 
 ## Automated Testing
 
-Module 9 verification on an isolated local PostgreSQL instance
+Module 10 verification on an isolated local PostgreSQL instance
 
 | Suite | Test cases |
 |---|---:|
-| Backend | 132 |
-| PostgreSQL integration | 29 |
-| Frontend | 129 |
-| React component tests | 55 |
-| Total | 345 |
+| Backend | 140 |
+| PostgreSQL integration | 36 |
+| Frontend | 130 |
+| React component tests | 56 |
+| Total | 362 |
 
 ### Backend Verification
 
@@ -219,7 +218,7 @@ npm run test:db
 ```
 
 Run database integration tests only against a confirmed isolated test instance.
-The local host, database and role guards alone do not establish isolation.
+The local host, database and role guards alone do not establish isolation. Set FLOWFORGE_TEST_DATA_DIRECTORY to the independently verified temporary cluster data directory for the direct execution integration suite.
 
 ### Frontend Verification
 
@@ -255,7 +254,7 @@ npm run build
 - [x] Module 7 - Authentication and Authorization
 - [x] Module 8 - React Frontend Development
 - [x] Module 9 - Visual Workflow Editor
-- [ ] Module 10 - Graph-Based Execution Engine
+- [x] Module 10 - Graph-Based Execution Engine
 - [ ] Module 11 - Conditional Branching and Data Transformation
 - [ ] Module 12 - Background Workers and Job Queues
 - [ ] Module 13 - Durable Execution and Failure Recovery
@@ -271,8 +270,8 @@ npm run build
   Refreshing the browser requires signing in again.
 - Secure session restoration and refresh tokens are planned
   for Module 15.
-- Workflow execution, durable recovery, and scheduled
-  triggers are not yet implemented.
+- Transform and condition handlers, durable recovery and scheduled triggers remain upcoming.
+- Direct execution supports a single API process per database.
 - The application is not yet publicly deployed.
 
 ## Author
