@@ -17,7 +17,7 @@ FlowForge is a visual workflow automation application with a custom graph-based 
 
 ## Current Implementation Status
 
-Modules 1–10 are implemented, including:
+Modules 1–11 are implemented, including:
 
 - PostgreSQL persistence and Prisma migrations.
 - Authentication and resource authorization.
@@ -27,7 +27,7 @@ Modules 1–10 are implemented, including:
 - Atomic optimistic concurrency control.
 
 The [React Flow editor](../frontend/04-visual-editor.md) keeps applied edits separate from the server revision.
-The direct engine processes bounded linear workflows and persists their outcomes. Transform and condition handlers, workers, durable recovery and deployment remain upcoming.
+The direct engine processes bounded workflows including field selection and conditional paths and persists their outcomes. Workers, durable recovery and deployment remain upcoming.
 
 ## Design conventions
 
@@ -39,4 +39,4 @@ The direct engine processes bounded linear workflows and persists their outcomes
 
 ## Next implementation milestone
 
-Module 11 — Conditional branching and transformation.
+Module 12 — Background processing and queues.

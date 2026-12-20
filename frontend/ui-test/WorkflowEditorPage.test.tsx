@@ -832,3 +832,33 @@ test("Runs a clean supported workflow once and links to its persisted execution"
     await click("Add HTTP request");
     expect(button("Run saved workflow").disabled).toBe(true);
 });
+
+test("Runs a READY five-type graph and accepts a terminal result with skipped branches", async () => {
+    mocks.authenticated = true;
+    const position = { x: 0, y: 0 };
+    const ready: WorkflowDetail = { ...workflow, status: "READY", definition: {
+        nodes: [...workflow.definition.nodes,
+            { id: "http", type: "http", label: "Fetch", position, config: { method: "GET", url: "https://dummyjson.com/products/1", timeoutMs: 1000 } },
+            { id: "select", type: "transform", label: "Select", position, config: { operation: "select", fields: ["stock"] } },
+            { id: "check", type: "condition", label: "Check", position, config: { field: "stock", operator: "lt", value: 10 } },
+            { id: "low", type: "output", label: "Low", position, config: { message: "Restock" } },
+            { id: "high", type: "output", label: "High", position, config: { message: "Stock OK" } }
+        ], edges: [
+            { id: "a", source: "n1", target: "http" }, { id: "b", source: "http", target: "select" },
+            { id: "c", source: "select", target: "check" }, { id: "d", source: "check", target: "low", branch: "true" },
+            { id: "e", source: "check", target: "high", branch: "false" }
+        ]
+    } };
+    const id = "33333333-3333-4333-8333-333333333333";
+    mocks.requestData.mockReset().mockImplementationOnce((_path, decode) => decode(ready))
+        .mockImplementationOnce((_path, decode) => decode({ id, workflowId: workflow.id, status: "COMPLETED",
+            createdAt: workflow.createdAt, startedAt: workflow.createdAt, completedAt: workflow.createdAt,
+            output: { message: "Restock", data: { stock: 5 } }, error: null,
+            progress: { completedNodes: 5, failedNodes: 0, skippedNodes: 1, totalNodes: 6 } }));
+    renderEditor();
+    const control = await screen.findByRole<HTMLButtonElement>("button", { name: "Run saved workflow" });
+    expect(control.disabled).toBe(false);
+    await userEvent.click(control);
+    expect(await screen.findByRole("link", { name: "View execution" })).toHaveProperty("href", expect.stringContaining("/executions/" + id));
+    expect(mocks.requestData.mock.calls[1][0]).toBe("/api/workflows/" + workflow.id + "/execute");
+});

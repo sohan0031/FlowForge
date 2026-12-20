@@ -124,7 +124,7 @@ npm run build
 ## Current Limitations
 
 - The [visual editor](04-visual-editor.md) saves applied drafts explicitly. There is no autosave.
-- Run saved workflow supports clean READY graphs using the Module 10 node types.
+- Run saved workflow supports clean READY graphs using all five MVP node types.
 - Execution history displays existing persisted records.
 - Authentication sessions are currently stored in memory.
 - Secure session restoration is planned for Module 15.

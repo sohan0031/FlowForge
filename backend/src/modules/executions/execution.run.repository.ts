@@ -1,6 +1,6 @@
 import type { Client } from "pg";
 import { prisma } from "../../config/database.js";
-import { Prisma } from "../../generated/prisma/client.js";
+import { Prisma, NodeType } from "../../generated/prisma/client.js";
 import { AppError } from "../../common/errors/AppError.js";
 import { executableGraph } from "./execution.engine.js";
 import type { ExecutionJournal, Json, RunOutcome } from "./execution.engine.js";
@@ -8,6 +8,10 @@ import type { ExecutionJournal, Json, RunOutcome } from "./execution.engine.js";
 const unfinished = ["PENDING", "RUNNING"] as const;
 const interrupted = { code: "EXECUTION_INTERRUPTED", message: "Execution interrupted before completion" };
 const stored = (value: Json) => value === null ? Prisma.JsonNull : value;
+const nodeTypes = {
+    trigger: NodeType.TRIGGER, http: NodeType.HTTP, transform: NodeType.TRANSFORM,
+    condition: NodeType.CONDITION, output: NodeType.OUTPUT
+} as const;
 
 export async function acceptRun(ownerId: string, workflowId: string) {
     return prisma.$transaction(async tx => {
@@ -23,9 +27,8 @@ export async function acceptRun(ownerId: string, workflowId: string) {
         const run = await tx.execution.create({
             data: {
                 workflowId, workflowSnapshot: graph.snapshot,
-                nodeExecutions: { create: graph.order.map(node => ({
-                    nodeId: node.id, nodeType: node.type === "trigger" ? "TRIGGER" :
-                        node.type === "http" ? "HTTP" : "OUTPUT"
+                nodeExecutions: { create: graph.snapshot.nodes.map(node => ({
+                    nodeId: node.id, nodeType: nodeTypes[node.type]
                 })) }
             },
             select: { id: true }
@@ -59,7 +62,14 @@ export function createJournal(id: string): ExecutionJournal {
             });
         },
         complete: (nodeId, output) => terminal(nodeId, { status: "COMPLETED", output: stored(output) }),
-        fail: (nodeId, error) => terminal(nodeId, { status: "FAILED", error })
+        fail: (nodeId, error) => terminal(nodeId, { status: "FAILED", error }),
+        async skip(nodeIds) {
+            const result = await prisma.nodeExecution.updateMany({
+                where: { executionId: id, nodeId: { in: [...nodeIds] }, status: "PENDING" },
+                data: { status: "SKIPPED", skipReason: "Branch not selected", completedAt: new Date() }
+            });
+            if (result.count !== nodeIds.length) throw new Error("Skipped node state mismatch");
+        }
     };
 }
 
@@ -69,6 +79,10 @@ export async function finishRun(id: string, outcome: RunOutcome) {
         if (outcome.status === "FAILED") {
             await tx.nodeExecution.updateMany({ where: { executionId: id, status: "PENDING" },
                 data: { status: "SKIPPED", skipReason: "Upstream node failed", completedAt } });
+        } else if (await tx.nodeExecution.count({
+            where: { executionId: id, status: { notIn: ["COMPLETED", "SKIPPED"] } }
+        })) {
+            throw new Error("Execution contains unfinished or failed nodes");
         }
         await tx.execution.update({ where: { id, status: "RUNNING" }, data: {
             status: outcome.status, completedAt,

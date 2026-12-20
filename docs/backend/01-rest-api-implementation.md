@@ -9,7 +9,7 @@ mounted in the production application.
 Module 8.9 adds database-compatible text validation
 and atomic optimistic concurrency control.
 
-The [direct execution engine](02-direct-execution.md) supports manual trigger, restricted HTTP GET and output.
+The [direct execution engine](02-direct-execution.md) supports manual trigger, restricted HTTP GET, field selection, typed conditions and output.
 
 ## 2. Technology Stack
 
@@ -375,7 +375,7 @@ verified in the target development environment.
 
 ## 11. Next Milestone
 
-Module 11 — Conditional branching and transformation.
+Module 12 — Background processing and queues.
 
 The editor will integrate with the existing authenticated
 workflow APIs, graph validation, and versioned updates.

@@ -12,11 +12,10 @@ export default function RunWorkflowButton({ workflow, disabled }: { workflow: Wo
     const [running, setRunning] = useState(false);
     const [last, setLast] = useState<ExecutionDetail | null>(null);
     const [error, setError] = useState("");
-    const supported = workflow.definition.nodes.every(node => node.type !== "transform" && node.type !== "condition");
     useEffect(() => () => active.current?.abort(), []);
 
     async function run() {
-        if (active.current || disabled || !supported || workflow.status !== "READY") return;
+        if (active.current || disabled || workflow.status !== "READY") return;
         const controller = new AbortController();
         active.current = controller;
         setRunning(true);
@@ -28,7 +27,7 @@ export default function RunWorkflowButton({ workflow, disabled }: { workflow: Wo
         } catch (cause) {
             if (!controller.signal.aborted) {
                 setError(cause instanceof ApiError && cause.status === 422 ?
-                    "The saved workflow cannot execute. Check validation and supported node types." :
+                    "The saved workflow cannot execute. Check validation and node configuration." :
                     "Execution could not be confirmed. Check execution history before trying again.");
             }
         } finally {
@@ -38,9 +37,8 @@ export default function RunWorkflowButton({ workflow, disabled }: { workflow: Wo
     }
 
     return <div className="ff-actions">
-        <button type="button" disabled={running || disabled || !supported || workflow.status !== "READY"}
+        <button type="button" disabled={running || disabled || workflow.status !== "READY"}
             onClick={() => void run()}>{running ? "Running…" : "Run saved workflow"}</button>
-        {!supported && <span>Transform and condition execution arrive in Module 11.</span>}
         {last && <span role="status">Run {last.status.toLowerCase()}. <Link to={"/executions/" + last.id}>View execution</Link></span>}
         {error && <span role="alert">{error}</span>}
         <Link to={"/executions?workflowId=" + workflow.id}>Execution history</Link>

@@ -1,8 +1,15 @@
-# Direct graph execution (Module 10)
+# Direct graph execution (Modules 10–11)
 
-The authenticated POST /api/workflows/:id/execute accepts no body or an empty JSON object. Owner and non-deleted checks occur under a PostgreSQL workflow row lock, serializing acceptance with PUT and DELETE. The service validates the latest saved definition, rejects malformed or incomplete graphs with 422 INVALID_WORKFLOW, and rejects unavailable handlers with 422 UNSUPPORTED_NODE_TYPE. Transform and condition execution is scheduled for Module 11. A valid linear graph can execute in edge order regardless of node array order.
+The authenticated POST /api/workflows/:id/execute accepts no body or an empty JSON object. Owner and non-deleted checks occur under a PostgreSQL workflow row lock, serializing acceptance with PUT and DELETE. The service validates the latest saved definition, rejects malformed or incomplete graphs with 422 INVALID_WORKFLOW, and supports all five MVP node types. The engine follows the selected edges regardless of node or edge array order.
 
-The transaction creates the PENDING execution and pending node records from the validated snapshot. The coordinator releases the transaction before running handlers. It marks the run and each visited node RUNNING, persists bounded inputs/outputs and timing, and marks the node COMPLETED or FAILED. The output node produces { message, data }. On failure the remaining pending nodes become SKIPPED and the run becomes FAILED. HTTP 201 returns terminal execution details for either outcome. Existing authenticated history and detail routes expose the result. Workflow edits and soft deletion after acceptance do not alter the snapshot.
+The transaction creates the PENDING execution and pending node records from the validated snapshot. The coordinator releases the transaction before running handlers. It marks the run and each visited node RUNNING, persists bounded inputs/outputs and timing, and marks the node COMPLETED or FAILED. The output node produces { message, data }. Each condition preserves input data and chooses exactly one labeled edge. Every node in the unselected subtree is SKIPPED with reason Branch not selected, a completion timestamp, null input/output and no execution timing. On failure the remaining pending nodes become SKIPPED with reason Upstream node failed and the run becomes FAILED. Previously skipped branches keep their reason. HTTP 201 returns terminal execution details for either outcome. Existing authenticated history and detail routes expose the result. Workflow edits and soft deletion after acceptance do not alter the snapshot.
+
+## Transform and condition semantics
+
+- Transform uses the existing select operation and configured unique top-level field names. Input must be a JSON object. Each field must be an own data property. Missing fields fail with MISSING_FIELD. Arrays, scalars and null as the whole input fail with INVALID_NODE_INPUT. Selected values, including null, zero, false, empty strings, nested objects and arrays, are copied into a new object without changing the input. The production HTTP handler retains only approved public scalar fields.
+- Condition reads one own top-level field. Missing fields and non-object input fail with the same errors. Equality (eq) and inequality (neq) compare compatible JSON scalars of the same type by strict equality. Null compares only with null. Empty strings and false are valid values. Case-sensitive string comparison and numeric equality use JavaScript strict equality. Ordered comparisons (gt, gte, lt, lte) require finite numbers on both sides. Mismatched types, objects, arrays and incompatible null operands fail with INVALID_COMPARISON. There is no implicit conversion.
+- Reserved field names, nested paths, expressions and arbitrary code are prohibited. Invalid or incomplete configurations fail server validation before run acceptance. Runtime field and type errors are recorded on the node with sanitized messages.
+- The original condition data appears unchanged in node output, while branch choice is visible through the completed and skipped node records. Nested conditions repeat the same rules. An unselected subtree never invokes handlers.
 
 ## Limits and HTTP policy
 
@@ -17,4 +24,10 @@ The transaction creates the PENDING execution and pending node records from the 
 
 Run backend unit tests with npm test. For database integration, independently verify an isolated cluster and set FLOWFORGE_TEST_DATA_DIRECTORY to its actual data directory. The direct integration suite runs after existing database tests because reconciliation touches unfinished rows in that isolated database. Tests use controlled transport fixtures and do not contact DummyJSON.
 
-Owner manual verification: save a trigger → output graph, run it and inspect completed history and node data. Save a trigger → HTTP → output graph using the approved product URL and verify the outcome, then check an incomplete draft and an unsupported condition/transform graph. A valid external operation depends on network and endpoint availability. A failure is recorded explicitly.
+### Owner manual verification (Modules 10–11)
+
+1. Save a trigger → output workflow, run it and inspect the completed run and node records.
+2. Save trigger → HTTP → transform → condition → true/false outputs. Use the allowed HTTPS DummyJSON product URL, select id and stock, and compare stock numerically against 10. Run, inspect the actual HTTP and transform data, and verify the condition output and one skipped branch. Change the threshold to exercise the other path and run again.
+3. Select a missing field or compare a numeric field against a string. Verify FAILED, the node error and skipped dependents. Save an incomplete draft and check that run controls are disabled.
+
+Live permitted HTTP depends on network and endpoint availability. Failure must be recorded explicitly. Use only a safe local setup.

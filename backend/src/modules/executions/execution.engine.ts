@@ -1,6 +1,6 @@
 import { AppError } from "../../common/errors/AppError.js";
 import { validateWorkflow } from "../workflows/workflow.validator.js";
-import type { WorkflowDefinition, WorkflowNode, HttpNode } from "../workflows/workflow.schemas.js";
+import type { WorkflowDefinition, WorkflowNode, WorkflowEdge, HttpNode, TransformNode, ConditionNode, Branch } from "../workflows/workflow.schemas.js";
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -21,16 +21,18 @@ export interface ExecutionContext {
     readonly signal: AbortSignal;
 }
 export type HttpHandler = (config: HttpNode["config"], context: ExecutionContext) => Promise<Json>;
-type SupportedNode = Extract<WorkflowNode, { type: "trigger" | "http" | "output" }>;
-export type NodeHandler<Node extends SupportedNode> =
-    (node: Node, input: Json, context: ExecutionContext) => Json | Promise<Json>;
+type HandlerResult = { output: Json; branch?: Branch };
+export type NodeHandler<Node extends WorkflowNode> =
+    (node: Node, input: Json, context: ExecutionContext) => HandlerResult | Promise<HandlerResult>;
 type HandlerRegistry = {
-    [Type in SupportedNode["type"]]: NodeHandler<Extract<SupportedNode, { type: Type }>>;
+    [Type in WorkflowNode["type"]]: NodeHandler<Extract<WorkflowNode, { type: Type }>>;
 };
 
 export interface ExecutableGraph {
     readonly snapshot: WorkflowDefinition;
-    readonly order: readonly SupportedNode[];
+    readonly nodes: ReadonlyMap<string, WorkflowNode>;
+    readonly outgoing: ReadonlyMap<string, readonly WorkflowEdge[]>;
+    readonly triggerId: string;
 }
 
 export function executableGraph(input: unknown): ExecutableGraph {
@@ -39,25 +41,67 @@ export function executableGraph(input: unknown): ExecutableGraph {
         throw new AppError(422, "INVALID_WORKFLOW", "Workflow validation failed", result.errors);
     }
     const snapshot = result.definition;
-    const unsupported = snapshot.nodes.filter(node => node.type === "transform" || node.type === "condition");
-    if (unsupported.length) {
-        throw new AppError(422, "UNSUPPORTED_NODE_TYPE", "Transform and condition execution arrive in Module 11",
-            unsupported.map(node => ({ code: "UNSUPPORTED_NODE_TYPE", message: "Node handler is unavailable", nodeId: node.id })));
-    }
     const nodes = new Map(snapshot.nodes.map(node => [node.id, node]));
-    const next = new Map(snapshot.edges.map(edge => [edge.source, edge.target]));
-    const order: SupportedNode[] = [];
-    let current: WorkflowNode | undefined = snapshot.nodes.find(node => node.type === "trigger");
-    while (current) {
-        if (current.type === "transform" || current.type === "condition" || order.length >= nodes.size) {
-            throw new Error("Invalid executable graph");
-        }
-        order.push(current);
-        if (current.type === "output") break;
-        current = nodes.get(next.get(current.id) ?? "");
+    const outgoing = new Map(snapshot.nodes.map(node => [node.id, [] as WorkflowEdge[]]));
+    for (const edge of snapshot.edges) outgoing.get(edge.source)!.push(edge);
+    return { snapshot, nodes, outgoing, triggerId: snapshot.nodes.find(node => node.type === "trigger")!.id };
+}
+
+// Configuration validation excludes reserved properties. Check again when reading
+// data, and require an own JSON data property instead of invoking accessors.
+function readField(input: Json, field: string): Json {
+    if (input === null || typeof input !== "object" || Array.isArray(input)) {
+        throw new NodeFailure("INVALID_NODE_INPUT", "Expected a JSON object");
     }
-    if (order.length !== nodes.size || order.at(-1)?.type !== "output") throw new Error("Invalid executable path");
-    return { snapshot, order };
+    if (["__proto__", "prototype", "constructor"].includes(field)) {
+        throw new NodeFailure("INVALID_NODE_INPUT", "Reserved property name");
+    }
+    const property = Object.getOwnPropertyDescriptor(input, field);
+    if (!property) throw new NodeFailure("MISSING_FIELD", "A configured input field is missing");
+    if (!("value" in property) || property.value === undefined) {
+        throw new NodeFailure("INVALID_NODE_INPUT", "Expected a JSON data property");
+    }
+    return property.value as Json;
+}
+
+function selectFields(node: TransformNode, input: Json): Json {
+    return Object.fromEntries(node.config.fields.map(field => [field, structuredClone(readField(input, field))]));
+}
+
+function conditionMatches(node: ConditionNode, input: Json): boolean {
+    const left = readField(input, node.config.field);
+    const right = node.config.value;
+    if ((left !== null && typeof left === "object") ||
+        (left === null) !== (right === null) || typeof left !== typeof right) {
+        throw new NodeFailure("INVALID_COMPARISON", "Comparison requires compatible scalar values");
+    }
+    if (typeof left === "number" && !Number.isFinite(left)) {
+        throw new NodeFailure("INVALID_COMPARISON", "Comparison requires finite numbers");
+    }
+    const operator = node.config.operator;
+    if (operator === "eq") return left === right;
+    if (operator === "neq") return left !== right;
+    if (typeof left !== "number" || typeof right !== "number") {
+        throw new NodeFailure("INVALID_COMPARISON", "Ordered comparison requires numbers");
+    }
+    switch (operator) {
+        case "gt": return left > right;
+        case "gte": return left >= right;
+        case "lt": return left < right;
+        case "lte": return left <= right;
+    }
+}
+
+function descendants(graph: ExecutableGraph, root: string): string[] {
+    const ids: string[] = [];
+    const pending = [root];
+    // The validated graph has no joins or cycles, so each subtree is disjoint.
+    while (pending.length) {
+        const id = pending.pop()!;
+        ids.push(id);
+        for (const edge of graph.outgoing.get(id)!) pending.push(edge.target);
+    }
+    return ids;
 }
 
 export type RunError = { code: string; message: string; nodeId: string };
@@ -65,30 +109,55 @@ export interface ExecutionJournal {
     start(nodeId: string, input: Json): Promise<void>;
     complete(nodeId: string, output: Json): Promise<void>;
     fail(nodeId: string, error: RunError): Promise<void>;
+    skip(nodeIds: readonly string[]): Promise<void>;
 }
 export type RunOutcome = { status: "COMPLETED"; output: Json } | { status: "FAILED"; error: RunError };
 
 export async function executeGraph(graph: ExecutableGraph, context: ExecutionContext,
     http: HttpHandler, journal: ExecutionJournal): Promise<RunOutcome> {
     const handlers: HandlerRegistry = {
-        trigger: () => null,
-        http: (node, _input, ctx) => http(node.config, ctx),
-        output: (node, input) => ({ message: node.config.message, data: input })
+        trigger: () => ({ output: null }),
+        http: async (node, _input, ctx) => ({ output: await http(node.config, ctx) }),
+        transform: (node, input) => ({ output: selectFields(node, input) }),
+        condition: (node, input) => ({ output: input, branch: conditionMatches(node, input) ? "true" : "false" }),
+        output: (node, input) => ({ output: { message: node.config.message, data: input } })
     };
     let data: Json = null;
-    for (const node of graph.order) {
+    let node = graph.nodes.get(graph.triggerId)!;
+    const visited = new Set<string>();
+    while (true) {
         await journal.start(node.id, data);
-        let output: Json;
+        let result: HandlerResult;
+        let next: WorkflowNode | undefined;
+        let skipped: string[] = [];
         try {
+            if (visited.has(node.id) || visited.size >= graph.nodes.size) {
+                throw new NodeFailure("INVALID_EXECUTION_PATH", "Execution path exceeded graph bounds");
+            }
+            visited.add(node.id);
             if (context.signal.aborted) throw new NodeFailure("RUN_TIMEOUT", "Execution deadline exceeded");
             switch (node.type) {
-                case "trigger": output = await handlers.trigger(node, data, context); break;
-                case "http": output = await handlers.http(node, data, context); break;
-                case "output": output = await handlers.output(node, data, context); break;
+                case "trigger": result = await handlers.trigger(node, data, context); break;
+                case "http": result = await handlers.http(node, data, context); break;
+                case "transform": result = await handlers.transform(node, data, context); break;
+                case "condition": result = await handlers.condition(node, data, context); break;
+                case "output": result = await handlers.output(node, data, context); break;
             }
             if (context.signal.aborted) throw new NodeFailure("RUN_TIMEOUT", "Execution deadline exceeded");
-            if (Buffer.byteLength(JSON.stringify(output)) > RUN_LIMITS.valueBytes) {
+            if (Buffer.byteLength(JSON.stringify(result.output)) > RUN_LIMITS.valueBytes) {
                 throw new NodeFailure("PAYLOAD_LIMIT", "Node output exceeds the allowed size");
+            }
+            if (node.type !== "output") {
+                const edges = graph.outgoing.get(node.id)!;
+                const selected = edges.find(edge => edge.branch === result.branch);
+                next = selected && graph.nodes.get(selected.target);
+                if (!next || visited.has(next.id)) {
+                    throw new NodeFailure("INVALID_EXECUTION_PATH", "Selected successor is invalid");
+                }
+                if (node.type === "condition") {
+                    const unselected = edges.find(edge => edge.branch !== result.branch)!;
+                    skipped = descendants(graph, unselected.target);
+                }
             }
         } catch (cause) {
             const failure = context.signal.aborted ? new NodeFailure("RUN_TIMEOUT", "Execution deadline exceeded") :
@@ -97,8 +166,10 @@ export async function executeGraph(graph: ExecutableGraph, context: ExecutionCon
             await journal.fail(node.id, error);
             return { status: "FAILED", error };
         }
-        await journal.complete(node.id, output);
-        data = output;
+        await journal.complete(node.id, result.output);
+        if (skipped.length) await journal.skip(skipped);
+        data = result.output;
+        if (node.type === "output") return { status: "COMPLETED", output: data };
+        node = next!;
     }
-    return { status: "COMPLETED", output: data };
 }

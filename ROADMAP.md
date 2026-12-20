@@ -40,13 +40,13 @@ Build on 9.6, validator and Prisma. Capture the validated owned revision, create
 
 **FR-05, 15–19, 21–22, 26–28, 31–34 · NFR-04–09, 14–15.** Test direct creation (201), invalid graph rejection (422), cross-owner denial, stable snapshots during edits, deterministic linear flow, timeout, blocked destinations, redirects and oversized responses using controlled fixtures. Failure stops dependents and never yields false success.
 
-Module 10 implements the manual trigger, restricted product GET and output handlers. Valid graphs containing transform or condition nodes return 422 until Module 11. See [execution implementation](docs/backend/02-direct-execution.md) and [verification evidence](PROJECT_STATUS.md).
+Module 10 implements the manual trigger, restricted product GET and output handlers. Module 11 completes the remaining two node handlers. See [execution implementation](docs/backend/02-direct-execution.md) and [verification evidence](PROJECT_STATUS.md).
 
-### 11 — Conditional branching and transformation · configuration only
+### 11 — Conditional branching and transformation · implemented
 
-Extend Module 10 handlers with predefined field selection and typed predicates. Document selection versus broader SRS mapping before expanding operations. Preserve condition input and follow one branch.
+Implements top-level JSON field selection, strict typed predicates for all six operators, preservation of condition input, deterministic branch traversal and persisted skips. The existing select contract covers the MVP. Broader mapping requires a future scoped configuration contract. See [runtime semantics](docs/backend/02-direct-execution.md).
 
-**FR-18–22, 26–28, 32 · NFR-07–08, 14.** Test both paths, nested conditions, equality boundaries, incompatible operands and missing fields. Record skipped nodes with reasons. Verify the complete five-type save/run/inspect browser journey.
+**FR-18–22, 26–28, 32 · NFR-07–08, 14.** Test both paths, nested conditions, equality boundaries, incompatible operands and missing fields. Record skipped nodes with reasons. The complete five-type execute/inspect API journey is verified with controlled HTTP fixtures. Owner manual browser verification remains pending.
 
 ## V0.8 — Reliability and automation
 

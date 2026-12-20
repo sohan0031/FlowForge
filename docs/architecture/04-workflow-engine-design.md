@@ -1,6 +1,6 @@
 # 04 — Workflow graph and execution engine
 
-**Status:** Module 10 implements direct linear traversal, trigger, HTTP and output. The full branching design below targets Module 11. [Architecture index](README.md)
+**Status:** Modules 10–11 implement direct traversal and all five MVP node handlers. [Architecture index](README.md)
 
 ## Graph representation
 
@@ -113,4 +113,4 @@ These bounds assume efficient average-case map access and exclude payload sizes,
 | HTTP timeout or unsafe destination | Reject or fail safely; no downstream operations |
 | Edit workflow during execution | Run uses captured snapshot |
 
-Module 10 verifies linear traversal, invalid graphs, HTTP policy and failure persistence using deterministic fixtures. Branch selection and field selection tests belong to Module 11. See [implementation and limits](../backend/02-direct-execution.md).
+Modules 10–11 verify linear and branching traversal, invalid graphs, field selection, typed predicates, HTTP policy and persisted failure/skip outcomes using deterministic fixtures. See [implementation and limits](../backend/02-direct-execution.md).

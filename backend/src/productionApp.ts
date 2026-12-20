@@ -33,7 +33,7 @@ import { executionService } from
 import { createExecutionRouter } from
     "./modules/executions/execution.routes.js";
 
-export function createProductionApp(): Express {
+export function createProductionApp(direct = directExecutionService): Express {
 
     // Validate authentication configuration.
     const authConfig = readAuthConfig();
@@ -65,7 +65,7 @@ export function createProductionApp(): Express {
     const executionRouter = createExecutionRouter(
         authenticate,
         executionService,
-        directExecutionService
+        direct
     );
 
     return createApp({

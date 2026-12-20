@@ -104,4 +104,4 @@ To repeat the manual check, confirm a disposable PostgreSQL cluster, apply the r
 4. Sign into a second tab, edit and save there, then save a stale change in the first. Check preservation, Keep editing, explicit reload confirmation and latest values. Move a node and use Save and leave.
 5. Check keyboard alternatives, Cancel focus, Escape, canvas and panel dimensions, overflow and dialog visibility. The in-app browser was checked at 1366×900, 768×1024 and 390×844. Other browsers and physical devices remain unverified.
 
-Full automated browser journeys and execution-engine scenarios remain future work.
+Full automated browser journeys remain future work. Module 11 automated tests exercise direct execution, transformation, both branches, failure outcomes and persisted history with controlled HTTP fixtures. The owner manual execution checklist is in the [direct execution guide](../backend/02-direct-execution.md).

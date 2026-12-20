@@ -12,8 +12,11 @@ import { createProductionApp } from "../src/productionApp.js";
 import { TokenService } from "../src/modules/auth/token.service.js";
 import { readAuthConfig } from "../src/config/auth.config.js";
 import { NodeFailure } from "../src/modules/executions/execution.engine.js";
+import { createHttpHandler } from "../src/modules/executions/execution.http.js";
+import type { WorkflowDefinition } from "../src/modules/workflows/workflow.schemas.js";
+import { branchGraph } from "./fixtures/branchGraph.js";
 
-const definition = {
+const definition: WorkflowDefinition = {
     nodes: [
         { id: "start", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: { mode: "manual" } },
         { id: "http", type: "http", label: "HTTP", position: { x: 1, y: 0 },
@@ -146,4 +149,103 @@ test("A second API cannot acquire the database execution lock until the first di
         if (!released) await first.end();
         await second.end();
     }
+});
+
+test("Authenticated API persists all five node types, both paths and skipped branches using an HTTP fixture", async () => {
+    const graph = branchGraph();
+    const workflow = await make(graph);
+    let stock = 5;
+    const calls: string[] = [];
+    const http = createHttpHandler({
+        async resolve() { return ["8.8.8.8"]; },
+        async get(url) {
+            calls.push(url.pathname);
+            return { status: 200, contentType: "application/json",
+                body: Buffer.from(JSON.stringify({ id: 1, stock, title: "Fixture", token: "excluded" })) };
+        }
+    });
+    const token = (await new TokenService(readAuthConfig()).issueAccessToken(workflow.ownerId)).accessToken;
+    const server = createServer(createProductionApp(new DirectExecutionService(http)));
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base = "http://127.0.0.1:" + address.port + "/api";
+    const headers = { Authorization: "Bearer " + token };
+    try {
+        const ids: string[] = [];
+        for (const [quantity, selected, skipped, message] of [[5, "low", "high", "Restock"], [20, "high", "low", "Stock OK"]] as const) {
+            stock = quantity;
+            const response = await fetch(base + "/workflows/" + workflow.id + "/execute", { method: "POST", headers });
+            assert.equal(response.status, 201);
+            const { data: run } = await response.json();
+            ids.push(run.id);
+            assert.equal(run.status, "COMPLETED");
+            assert.deepEqual(run.progress, { completedNodes: 5, failedNodes: 0, skippedNodes: 1, totalNodes: 6 });
+            const projected = { id: 1, stock };
+            assert.deepEqual(run.output, { message, data: projected });
+            const nodeResponse = await fetch(base + "/executions/" + run.id + "/nodes", { headers });
+            assert.equal(nodeResponse.status, 200);
+            const { data: { items } } = await nodeResponse.json();
+            const nodes = new Map(items.map((node: { nodeId: string }) => [node.nodeId, node])) as Map<string, Record<string, unknown>>;
+            assert.equal(nodes.size, 6);
+            assert.equal(nodes.get("select")?.nodeType, "TRANSFORM");
+            assert.deepEqual(nodes.get("select")?.output, projected);
+            assert.equal(nodes.get("condition")?.nodeType, "CONDITION");
+            assert.deepEqual(nodes.get("condition")?.input, projected);
+            assert.deepEqual(nodes.get("condition")?.output, projected);
+            assert.equal(nodes.get(selected)?.status, "COMPLETED");
+            assert.equal(nodes.get(skipped)?.status, "SKIPPED");
+            assert.equal(nodes.get(skipped)?.skipReason, "Branch not selected");
+            assert.equal(nodes.get(skipped)?.startedAt, null);
+            assert.equal(nodes.get(skipped)?.input, null);
+            assert.equal(nodes.get(skipped)?.output, null);
+            assert.equal(nodes.get(skipped)?.durationMs, null);
+            const persisted = await prisma.execution.findUniqueOrThrow({ where: { id: run.id } });
+            assert.deepEqual(persisted.workflowSnapshot, graph);
+        }
+        assert.deepEqual(calls, ["/products/1", "/products/1"]);
+        const history = await fetch(base + "/workflows/" + workflow.id + "/executions", { headers });
+        assert.equal(history.status, 200);
+        assert.deepEqual((await history.json()).data.items.map((item: { id: string }) => item.id).sort(), ids.sort());
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+test("Failure after branch selection preserves unselected-branch reasons and skips only pending dependents", async () => {
+    const graph = branchGraph();
+    graph.nodes.push({ id: "fail-http", type: "http", label: "Fail", position: { x: 0, y: 0 },
+        config: { method: "GET", url: "https://dummyjson.com/products/2", timeoutMs: 100 } });
+    graph.edges.find(edge => edge.id === "true")!.target = "fail-http";
+    graph.edges.push({ id: "fail-out", source: "fail-http", target: "low" });
+    const workflow = await make(graph);
+    const result = await new DirectExecutionService(async config => {
+        if (config.url.endsWith("/2")) throw new NodeFailure("HTTP_TIMEOUT", "Timed out");
+        return { id: 1, stock: 5 };
+    }).execute(workflow.ownerId, workflow.id);
+    assert.equal(result.status, "FAILED");
+    assert.deepEqual(result.progress, { completedNodes: 4, failedNodes: 1, skippedNodes: 2, totalNodes: 7 });
+    const rows = await prisma.nodeExecution.findMany({ where: { executionId: result.id } });
+    assert.equal(rows.find(row => row.nodeId === "high")?.skipReason, "Branch not selected");
+    assert.equal(rows.find(row => row.nodeId === "low")?.skipReason, "Upstream node failed");
+    assert.deepEqual(rows.find(row => row.nodeId === "fail-http")?.error,
+        { code: "HTTP_TIMEOUT", message: "Timed out", nodeId: "fail-http" });
+});
+
+test("Missing field failures and invalid branch topology persist no false successes", async () => {
+    const workflow = await make(branchGraph());
+    const service = new DirectExecutionService(async () => ({ id: 1 }));
+    const result = await service.execute(workflow.ownerId, workflow.id);
+    assert.equal(result.status, "FAILED");
+    assert.deepEqual(result.progress, { completedNodes: 2, failedNodes: 1, skippedNodes: 3, totalNodes: 6 });
+    assert.deepEqual(result.error, { code: "MISSING_FIELD", message: "A configured input field is missing", nodeId: "select" });
+    const badComparison = await new DirectExecutionService(async () => ({ id: 1, stock: "5" }))
+        .execute(workflow.ownerId, workflow.id);
+    assert.equal(badComparison.status, "FAILED");
+    assert.deepEqual(badComparison.progress, { completedNodes: 3, failedNodes: 1, skippedNodes: 2, totalNodes: 6 });
+    assert.deepEqual(badComparison.error, { code: "INVALID_COMPARISON", message: "Comparison requires compatible scalar values", nodeId: "condition" });
+    const invalid = branchGraph();
+    invalid.edges = invalid.edges.filter(edge => edge.branch !== "false");
+    const broken = await make(invalid);
+    await assert.rejects(service.execute(broken.ownerId, broken.id), { statusCode: 422 });
+    assert.equal(await prisma.execution.count({ where: { workflowId: broken.id } }), 0);
 });

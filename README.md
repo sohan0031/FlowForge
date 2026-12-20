@@ -6,9 +6,9 @@ FlowForge is a full-stack workflow automation platform being developed around a 
 
 ## Current Status
 
-Modules 1–10 include an authenticated [React Flow editor](docs/frontend/04-visual-editor.md)
+Modules 1–11 include an authenticated [React Flow editor](docs/frontend/04-visual-editor.md)
 with versioned graph saves, server readiness validation and navigation protection.
-Direct execution supports manual trigger, restricted product GET and output. Conditional branching and transformation are the next milestone.
+Direct execution supports manual trigger, restricted product GET, field selection, typed conditional branching and output.
 See the [handover](PROJECT_STATUS.md) and [roadmap](ROADMAP.md).
 
 ## Implemented Features
@@ -193,15 +193,15 @@ GET /api/health
 
 ## Automated Testing
 
-Module 10 verification on an isolated local PostgreSQL instance
+Module 11 verification on an isolated local PostgreSQL instance
 
 | Suite | Test cases |
 |---|---:|
-| Backend | 140 |
-| PostgreSQL integration | 36 |
+| Backend | 147 |
+| PostgreSQL integration | 39 |
 | Frontend | 130 |
-| React component tests | 56 |
-| Total | 362 |
+| React component tests | 57 |
+| Total | 373 |
 
 ### Backend Verification
 
@@ -255,7 +255,7 @@ npm run build
 - [x] Module 8 - React Frontend Development
 - [x] Module 9 - Visual Workflow Editor
 - [x] Module 10 - Graph-Based Execution Engine
-- [ ] Module 11 - Conditional Branching and Data Transformation
+- [x] Module 11 - Conditional Branching and Data Transformation
 - [ ] Module 12 - Background Workers and Job Queues
 - [ ] Module 13 - Durable Execution and Failure Recovery
 - [ ] Module 14 - Webhooks and Scheduled Workflows
@@ -270,7 +270,7 @@ npm run build
   Refreshing the browser requires signing in again.
 - Secure session restoration and refresh tokens are planned
   for Module 15.
-- Transform and condition handlers, durable recovery and scheduled triggers remain upcoming.
+- Background processing, durable recovery and scheduled triggers remain upcoming.
 - Direct execution supports a single API process per database.
 - The application is not yet publicly deployed.
 

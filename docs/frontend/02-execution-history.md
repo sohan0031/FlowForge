@@ -61,4 +61,4 @@ Execution history currently uses manual refresh.
 
 ## Current Limitations
 
-The visual editor can initiate supported direct runs. A terminal response links to its persisted execution detail. The history interface displays recorded outcomes and supports manual refresh. Transform and condition execution, queues and retries remain upcoming.
+The visual editor can initiate supported direct runs. A terminal response links to its persisted execution detail. The history interface displays recorded outcomes and supports manual refresh. Transform and condition results preserve input/output data and skipped branches appear with their reason. Queues and retries remain upcoming.

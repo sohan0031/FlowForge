@@ -43,4 +43,4 @@ See the [frontend documentation](../docs/frontend/README.md).
 
 - Execution controls and live progress.
 - Secure authentication session restoration.
-Manual execution of a saved READY trigger/HTTP/output graph is available from the editor. The execution link opens the existing history detail.
+Manual execution of a saved READY graph with any supported combination of the five node types is available from the editor. The execution link opens the existing history detail.
