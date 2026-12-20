@@ -8,10 +8,10 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-"test": "tsx --test test/api.test.ts test/authApi.test.ts test/authStore.test.ts test/authRedirect.test.ts test/authForms.test.ts test/workflowApi.test.ts test/workflowCrudApi.test.ts test/workflowForms.test.ts test/executionApi.test.ts test/editorModel.test.ts test/editorOperations.test.ts",    "test:ui": "vitest run --config vitest.config.ts",
-    "test:ui:watch": "vitest --config vitest.config.ts",
+"test": "tsx --test test/api.test.ts test/authApi.test.ts test/authStore.test.ts test/authRedirect.test.ts test/authForms.test.ts test/workflowApi.test.ts test/workflowCrudApi.test.ts test/workflowForms.test.ts test/executionApi.test.ts test/editorModel.test.ts test/editorOperations.test.ts test/editorConfig.test.ts",    "test:ui:watch": "vitest --config vitest.config.ts",
     "test:ui:typecheck": "tsc --noEmit -p tsconfig.ui-test.json",
-    "test:typecheck": "tsc --noEmit -p test/tsconfig.json"
+    "test:typecheck": "tsc --noEmit -p test/tsconfig.json",
+"test:ui": "vitest run --config vitest.config.ts"
   },
   "dependencies": {
     "@xyflow/react": "13.1.0",

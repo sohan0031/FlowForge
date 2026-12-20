@@ -336,3 +336,204 @@
     stroke: var(--accent);
     stroke-width: 2;
 }
+
+/* Editor and configuration layout */
+
+.ff-editor-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+}
+
+.ff-editor-body--configured {
+    grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+.ff-editor-body > .ff-canvas {
+    min-width: 0;
+}
+
+
+/* Configuration panel */
+
+.ff-config-panel {
+    min-width: 0;
+    padding: 18px;
+
+    background: var(--surface, #161d2b);
+    border: 1px solid var(--border, #303a4b);
+    border-radius: 12px;
+}
+
+.ff-config-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    padding-bottom: 16px;
+    margin-bottom: 18px;
+
+    border-bottom: 1px solid var(--border, #303a4b);
+}
+
+.ff-config-header > svg {
+    flex-shrink: 0;
+    color: var(--accent, #818cf8);
+}
+
+.ff-config-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.ff-config-header p {
+    margin-top: 5px;
+    font-size: 12px;
+    color: var(--text-secondary, #94a3b8);
+}
+
+.ff-config-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.ff-config-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+
+    min-width: 0;
+}
+
+.ff-config-field > span,
+.ff-config-field > label {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.ff-config-field input,
+.ff-config-field textarea,
+.ff-config-field select {
+    box-sizing: border-box;
+
+    width: 100%;
+    min-width: 0;
+
+    padding: 10px 12px;
+
+    background: var(--background, #0d111a);
+    color: var(--text-primary, #f1f5f9);
+
+    border: 1px solid var(--border, #303a4b);
+    border-radius: 7px;
+
+    font: inherit;
+    font-size: 13px;
+}
+
+.ff-config-field input:focus,
+.ff-config-field textarea:focus,
+.ff-config-field select:focus {
+    outline: 2px solid var(--accent, #818cf8);
+    outline-offset: 1px;
+}
+
+.ff-config-field input[readonly] {
+    opacity: 0.65;
+}
+
+.ff-config-field textarea {
+    resize: vertical;
+    min-height: 80px;
+}
+
+.ff-config-field small,
+.ff-config-hint {
+    color: var(--text-secondary, #94a3b8);
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.ff-config-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    font-size: 13px;
+}
+
+.ff-config-checkbox input {
+    accent-color: var(--accent, #818cf8);
+}
+
+.ff-config-status {
+    color: var(--text-secondary, #94a3b8);
+    font-size: 12px;
+}
+
+.ff-config-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding-top: 14px;
+
+    border-top: 1px solid var(--border, #303a4b);
+}
+
+.ff-config-apply {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+
+    flex: 1;
+
+    padding: 10px 12px;
+
+    background: var(--accent, #6366f1);
+    color: #fff;
+
+    border: 1px solid transparent;
+    border-radius: 7px;
+
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ff-config-apply:hover:not(:disabled) {
+    background: var(--accent-hover, #4f46e5);
+}
+
+.ff-config-apply:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+
+/* Responsive configuration layout */
+
+@media (max-width: 1100px) {
+
+    .ff-editor-body--configured {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    .ff-config-panel {
+        padding: 14px;
+    }
+
+    .ff-config-actions {
+        flex-wrap: wrap;
+    }
+
+}

@@ -20,6 +20,12 @@ import NodePalette from "./NodePalette";
 import WorkflowCanvas from "./WorkflowCanvas";
 import type { EditorSelection } from "./WorkflowCanvas";
 
+import NodeConfigPanel from "./NodeConfigPanel";
+
+import { configureDraftNode } from "./editor.config.ts";
+
+import type { NodeConfigForm } from "./editor.config.ts";
+
 
 type NodeMoves = Parameters<typeof moveDraftNodes>[1];
 
@@ -54,10 +60,15 @@ type Action =
         kind: "nodeIds" | "edgeIds";
         changes: readonly SelectionChange[];
     }
-    | {
-        type: "error";
-        message: string | null;
-    };
+| {
+    type: "configure";
+    nodeId: string;
+    form: NodeConfigForm;
+}
+| {
+    type: "error";
+    message: string | null;
+};
 
 
 function nextNodePosition(
@@ -149,6 +160,16 @@ function sessionReducer(
 
 
         switch (action.type) {
+
+            case "configure":
+
+    definition = configureDraftNode(
+        state.definition,
+        action.nodeId,
+        action.form
+    );
+
+    break;
 
             case "add":
 
@@ -250,6 +271,17 @@ export default function WorkflowEditorSession({
     const selectedCount =
         state.selection.nodeIds.length +
         state.selection.edgeIds.length;
+
+    const selectedNode =
+
+    state.selection.nodeIds.length === 1 &&
+    state.selection.edgeIds.length === 0
+
+        ? state.definition.nodes.find(
+            node => node.id === state.selection.nodeIds[0]
+        )
+
+        : undefined;
 
 
     useEffect(() => {
@@ -416,25 +448,64 @@ export default function WorkflowEditorSession({
             )}
 
 
-            <WorkflowCanvas
+            <div className={
 
-                definition={state.definition}
+    selectedNode
 
-                onMoveNodes={handleMove}
+        ? "ff-editor-body ff-editor-body--configured"
 
-                selection={state.selection}
+        : "ff-editor-body"
 
-                onSelectionChange={handleSelectionChange}
+}>
 
-                onConnect={handleConnect}
+    <WorkflowCanvas
 
-                onRemove={handleRemove}
+        definition={state.definition}
 
-                onConnectionError={message =>
-                    dispatch({ type: "error", message })
-                }
+        onMoveNodes={handleMove}
 
-            />
+        selection={state.selection}
+
+        onSelectionChange={handleSelectionChange}
+
+        onConnect={handleConnect}
+
+        onRemove={handleRemove}
+
+        onConnectionError={message =>
+            dispatch({ type: "error", message })
+        }
+
+    />
+
+
+    {selectedNode && (
+
+        <NodeConfigPanel
+
+            key={selectedNode.id}
+
+            node={selectedNode}
+
+            onApply={(nodeId, form) =>
+
+                dispatch({
+
+                    type: "configure",
+
+                    nodeId,
+
+                    form
+
+                })
+
+            }
+
+        />
+
+    )}
+
+</div>
 
         </>
 
