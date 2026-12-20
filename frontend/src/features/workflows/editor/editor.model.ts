@@ -111,3 +111,8 @@ export function toEditorGraph(
     };
 
 }
+export const NODE_DRAG_TYPE = "application/x-flowforge-node";
+
+export function isNodeType(value: string): value is WorkflowNodeType {
+    return Object.hasOwn(NODE_LABELS, value);
+}

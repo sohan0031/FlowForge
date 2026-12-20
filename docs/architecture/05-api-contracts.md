@@ -169,3 +169,9 @@ Clients must reload the latest workflow before resubmitting.
 
 See the current REST API implementation documentation
 for request and response examples.
+
+## Editor revision consistency (Module 9)
+
+The editor sends the last acknowledged version, metadata and the entire applied graph in the existing PUT. Only a matching workflow with the next version and matching definition advances the baseline. An ordinary save leaves newer local edits in the reducer. On 409 the editor requires an explicit reload to resume saving. No automatic retry or forced overwrite is available.
+
+Validation operates on the stored definition. A successful POST can contain validation issues. Its body has no version, so the editor follows it with a GET to check the expected revision and graph before publishing results. A different revision signals conflict. Local pending or applied changes hide validation results. This is a point-in-time check, not a lock. Execution must independently validate its captured revision.

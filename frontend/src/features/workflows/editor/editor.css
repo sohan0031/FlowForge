@@ -312,6 +312,7 @@
 
 .ff-editor-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -537,3 +538,62 @@
     }
 
 }
+
+.ff-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.ff-actions, .ff-result {
+    margin-block: 12px;
+    overflow-wrap: anywhere;
+}
+
+.ff-actions button {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-primary);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-weight: 600;
+}
+
+.ff-actions button:not(:disabled):hover {
+    border-color: var(--accent);
+}
+
+.ff-actions button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.ff-dialog {
+    margin: auto;
+    max-width: min(480px, 94vw);
+    background: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+}
+
+.ff-dialog h2 { font-size: 18px; }
+.ff-dialog::backdrop { background: #060912bc; }
+.ff-result ul { padding-left: 20px; }
+.ff-editor-page .workspace-page-header { flex-wrap: wrap; }
+.ff-editor-page .workspace-page-header > div { min-width: 0; }
+
+.ff-actions label, .ff-actions select, .ff-actions form {
+    min-width: 0;
+    max-width: 100%;
+}
+.ff-actions select {
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-primary);
+}
+.ff-actions :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

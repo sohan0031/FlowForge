@@ -13,7 +13,7 @@ import type {
     DraftWorkflowDefinition
 } from "../workflow.definition.ts";
 
-import { NODE_LABELS } from "./editor.model.ts";
+import { NODE_DRAG_TYPE, NODE_LABELS } from "./editor.model.ts";
 
 import type { WorkflowNodeType } from "./editor.model.ts";
 
@@ -76,6 +76,11 @@ export default function NodePalette({
                             full ||
                             (type === "trigger" && hasTrigger)
                         }
+                        draggable={!full && !(type === "trigger" && hasTrigger)}
+                        onDragStart={event => {
+                            event.dataTransfer.effectAllowed = "copy";
+                            event.dataTransfer.setData(NODE_DRAG_TYPE, type);
+                        }}
                         onClick={() => onAdd(type)}
                     >
 

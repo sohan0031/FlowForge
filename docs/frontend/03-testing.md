@@ -92,6 +92,16 @@ npm run build
 Current component tests do not replace full browser
 end-to-end testing.
 
-Additional execution engine, workflow editor,
-and end-to-end testing will be implemented in
-later project modules.
+## Module 9 verification
+
+The 2026-12-20 run passed 129 Node frontend tests and 55 Vitest UI tests. Use the commands above from frontend. Focus on the editor with `npm run test:ui -- ui-test/WorkflowEditorPage.test.tsx`. Page tests use a memory data router, real editor reducer, forms and API decoders with controlled transport and canvas events. jsdom modal methods only model open/close. Browser checks cover actual dialogs and canvas behavior.
+
+To repeat the manual check, confirm a disposable PostgreSQL cluster, apply the repository migrations there and point the API and Vite proxy only to that isolated setup. Use a synthetic account.
+
+1. Register, sign in, inspect dashboard, create a named draft with a description and open the empty editor.
+2. Drop a trigger and add HTTP, transform, condition and two outputs. Configure an approved product GET with 5000 ms timeout, select id and stock, compare stock numerically against 10 and connect both branches.
+3. Cancel navigation with edits. Save and validate. Reopen and compare metadata, IDs, labels, positions, typed configs and edges. Expect six nodes, five connections and READY. No HTTP action is executed.
+4. Sign into a second tab, edit and save there, then save a stale change in the first. Check preservation, Keep editing, explicit reload confirmation and latest values. Move a node and use Save and leave.
+5. Check keyboard alternatives, Cancel focus, Escape, canvas and panel dimensions, overflow and dialog visibility. The in-app browser was checked at 1366×900, 768×1024 and 390×844. Other browsers and physical devices remain unverified.
+
+Full automated browser journeys and execution-engine scenarios remain future work.

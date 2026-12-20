@@ -1,3 +1,4 @@
+import { sameValue } from "../src/features/workflows/editor/editor.equal.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -272,4 +273,12 @@ test("Updates only the selected node and preserves its latest position", () => {
         () => configureDraftNode(original, "missing", form),
         EditorRuleError
     );
+});
+test("Graph equality ignores object key order but preserves array order and typed values", () => {
+    const a = { nodes: [{ id: "n", config: { value: false, fields: ["a", "b"] } }] };
+    assert.ok(sameValue(a, { nodes: [{ config: { fields: ["a", "b"], value: false }, id: "n" }] }));
+    for (const value of [0, "false", null]) {
+        assert.ok(!sameValue(a, { nodes: [{ id: "n", config: { value, fields: ["a", "b"] } }] }));
+    }
+    assert.ok(!sameValue(["a", "b"], ["b", "a"]));
 });

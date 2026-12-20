@@ -123,7 +123,7 @@ npm run build
 
 ## Current Limitations
 
-- The visual workflow editor is not yet implemented.
+- The [visual editor](04-visual-editor.md) saves applied drafts explicitly. There is no autosave.
 - Workflow run initiation is not yet available.
 - Execution history displays existing persisted records.
 - Authentication sessions are currently stored in memory.

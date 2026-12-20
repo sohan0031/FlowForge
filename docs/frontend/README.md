@@ -16,8 +16,7 @@ and execution history interfaces are implemented.
 Module 8 also includes atomic optimistic concurrency
 control and frontend version-conflict handling.
 
-The visual workflow editor is the next implementation
-milestone.
+The [visual workflow editor](04-visual-editor.md) is implemented. Manual execution remains planned.
 
 Authentication session restoration is planned for
 Module 15.

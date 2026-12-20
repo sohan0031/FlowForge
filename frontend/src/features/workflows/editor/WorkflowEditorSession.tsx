@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useReducer } from "react";
+import GraphControls from "./GraphControls";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useBlocker, useOutletContext } from "react-router";
+import type { RefObject } from "react";
+import { useAuth } from "../../auth/auth.context.ts";
+import { useWorkflowPersistence } from "./useWorkflowPersistence.ts";
+import EditorDialog from "./EditorDialog";
 import { Trash2 } from "lucide-react";
 import type { SelectionChange } from "@xyflow/react";
 
@@ -36,9 +42,12 @@ type SessionState = {
 };
 
 type Action =
+    | { type: "focus"; selection: EditorSelection }
+    | { type: "restore"; definition: DraftWorkflowDefinition }
     | {
         type: "add";
         nodeType: WorkflowNodeType;
+        position?: { x: number; y: number };
         id: string;
     }
     | {
@@ -60,15 +69,8 @@ type Action =
         kind: "nodeIds" | "edgeIds";
         changes: readonly SelectionChange[];
     }
-| {
-    type: "configure";
-    nodeId: string;
-    form: NodeConfigForm;
-}
-| {
-    type: "error";
-    message: string | null;
-};
+    | { type: "configure"; nodeId: string; form: NodeConfigForm }
+    | { type: "error"; message: string | null };
 
 
 function nextNodePosition(
@@ -102,6 +104,12 @@ function sessionReducer(
     state: SessionState,
     action: Action
 ): SessionState {
+
+    if (action.type === "focus") return { ...state, selection: action.selection, error: null };
+
+    if (action.type === "restore") {
+        return { definition: action.definition, selection: { nodeIds: [], edgeIds: [] }, error: null };
+    }
 
     if (action.type === "error") {
 
@@ -162,21 +170,15 @@ function sessionReducer(
         switch (action.type) {
 
             case "configure":
-
-    definition = configureDraftNode(
-        state.definition,
-        action.nodeId,
-        action.form
-    );
-
-    break;
+                definition = configureDraftNode(state.definition, action.nodeId, action.form);
+                break;
 
             case "add":
 
                 definition = addDraftNode(
                     state.definition,
                     action.nodeType,
-                    nextNodePosition(state.definition),
+                    action.position ?? nextNodePosition(state.definition),
                     action.id
                 );
 
@@ -266,27 +268,43 @@ export default function WorkflowEditorSession({
         error: null
     });
 
-    const dirty = state.definition !== workflow.definition;
+    const [pending, setPending] = useState<NodeConfigForm | null>(null);
+    const [intent, setIntent] = useState<Action | "save" | "validate" | "reload" | null>(null);
+    const [signOut, setSignOut] = useState(false);
+    const [continued, setContinued] = useState(false);
+    const controlsRef = useRef<HTMLDivElement>(null);
+    const [generation, setGeneration] = useState(0);
+    const { logout, expiresAt } = useAuth();
+    const logoutGuardRef = useOutletContext<RefObject<(() => void) | null> | null>();
+    const { saved, busy, dirty, error, conflict, validation, run } =
+        useWorkflowPersistence(workflow, state.definition, !!pending, latest => {
+            dispatch({ type: "restore", definition: latest.definition });
+            setGeneration(value => value + 1);
+            setPending(null);
+        });
+
+    const protect = dirty || busy === "Saving" || busy === "Reloading";
+    const blocker = useBlocker(protect);
+    const leaving = blocker.state === "blocked" || signOut;
+
+    useEffect(() => {
+        if (!logoutGuardRef || !protect) return;
+        logoutGuardRef.current = () => setSignOut(true);
+        return () => { logoutGuardRef.current = null; };
+    }, [logoutGuardRef, protect]);
 
     const selectedCount =
         state.selection.nodeIds.length +
         state.selection.edgeIds.length;
 
-    const selectedNode =
-
-    state.selection.nodeIds.length === 1 &&
-    state.selection.edgeIds.length === 0
-
-        ? state.definition.nodes.find(
-            node => node.id === state.selection.nodeIds[0]
-        )
-
+    const selectedNode = selectedCount === 1
+        ? state.definition.nodes.find(node => node.id === state.selection.nodeIds[0])
         : undefined;
 
 
     useEffect(() => {
 
-        if (!dirty) return;
+        if (!protect) return;
 
         function warnBeforeUnload(event: BeforeUnloadEvent) {
 
@@ -306,7 +324,7 @@ export default function WorkflowEditorSession({
             warnBeforeUnload
         );
 
-    }, [dirty]);
+    }, [protect]);
 
 
     const handleMove = useCallback(
@@ -319,33 +337,60 @@ export default function WorkflowEditorSession({
     );
 
 
-    const handleSelectionChange = useCallback((
-        kind: "nodeIds" | "edgeIds",
-        changes: readonly SelectionChange[]
-    ) => {
+    function request(action: Action | "save" | "validate") {
+        if (pending) {
+            setIntent(action);
+        } else if (typeof action === "string") {
+            void run(action);
+        } else {
+            dispatch(action);
+        }
+    }
 
-        dispatch({
-            type: "select",
-            kind,
-            changes
-        });
+    const leaveAttempt = useRef(0);
 
-    }, []);
+    function cancel() {
+        leaveAttempt.current++;
+        blocker.reset?.();
+        setSignOut(false);
+        setIntent(null);
+    }
 
+    function leave() {
+        if (signOut) logout();
+        else blocker.proceed?.();
+    }
 
-    const handleRemove = useCallback((
-        nodeIds: readonly string[],
-        edgeIds: readonly string[]
-    ) => {
+    async function resolve(apply: boolean) {
+        let graph = state.definition;
+        if (apply && pending && selectedNode) {
+            try {
+                graph = configureDraftNode(graph, selectedNode.id, pending);
+                dispatch({ type: "configure", nodeId: selectedNode.id, form: pending });
+            } catch (cause) {
+                cancel();
+                dispatch({ type: "error", message: cause instanceof EditorRuleError
+                    ? cause.message : "Check the node configuration." });
+                return;
+            }
+        }
+        setPending(null);
+        setIntent(null);
+        if (leaving) {
+            // The modal keeps the graph inert until the write settles.
+            const attempt = ++leaveAttempt.current;
+            const success = await run("save", graph);
+            if (attempt !== leaveAttempt.current) return;
+            if (success) leave();
+            else cancel();
+        } else if (typeof intent === "string") {
+            await run(intent, graph);
+        } else if (intent) dispatch(intent);
+    }
 
-        dispatch({
-            type: "remove",
-            nodeIds,
-            edgeIds
-        });
-
-    }, []);
-
+    function handleRemove(nodeIds: readonly string[], edgeIds: readonly string[]) {
+        request({ type: "remove", nodeIds, edgeIds });
+    }
 
     function handleConnect(connection: GraphConnection) {
 
@@ -358,11 +403,12 @@ export default function WorkflowEditorSession({
     }
 
 
-    function handleAdd(nodeType: WorkflowNodeType) {
+    function handleAdd(nodeType: WorkflowNodeType, position?: { x: number; y: number }) {
 
         dispatch({
             type: "add",
             nodeType,
+            position,
             id: crypto.randomUUID()
         });
 
@@ -377,138 +423,159 @@ export default function WorkflowEditorSession({
 
                 <div>
 
-                    <h1>{workflow.name}</h1>
+                    <h1>{saved.name}</h1>
 
                     <p>
                         {state.definition.nodes.length} nodes
 
                         {" · "}
 
-                        {state.definition.edges.length} connections
+                        {state.definition.edges.length} connections · Saved v{saved.version} · {saved.status}
                     </p>
 
                 </div>
 
                 <span className="ff-edit-status" role="status">
 
-                    {dirty
-                        ? "Unsaved changes"
-                        : "Local editing"}
-
+                    {busy ? busy + "…" : dirty ? "Unsaved changes" : "Saved"}
                 </span>
-
             </header>
 
-
-            <p className="ff-local-note">
-
-                Saving is not available yet.
-                Leaving this page discards local changes.
-
-            </p>
-
-
-            <NodePalette
-                definition={state.definition}
-                onAdd={handleAdd}
-            />
-
-
-            <div className="ff-editor-toolbar">
-
-                <span role="status">
-                    {selectedCount} selected
-                </span>
-
-                <button
-                    type="button"
-                    className="workflow-secondary-button ff-delete-selection"
-                    disabled={selectedCount === 0}
-                    onClick={() => handleRemove(
-                        state.selection.nodeIds,
-                        state.selection.edgeIds
-                    )}
-                >
-
-                    <Trash2 size={17} aria-hidden="true" />
-
-                    Delete selected
-
+            <div className="ff-actions">
+                <button disabled={!dirty || !!busy || conflict} onClick={() => request("save")}>
+                    Save workflow
                 </button>
-
+                <button disabled={!!busy || conflict} onClick={() => request("validate")}>
+                    {dirty ? "Save and validate" : "Validate workflow"}
+                </button>
             </div>
-
-
-            {state.error && (
-
-                <div className="auth-alert" role="alert">
-                    {state.error}
+            {dirty && expiresAt && (
+                <p className="ff-local-note">Save before your session expires at{" "}
+                    {new Date(expiresAt).toLocaleTimeString()}. Signing out clears local edits.</p>
+            )}
+            {error && <p className="auth-alert" role="alert">{error}</p>}
+            {conflict && (
+                <div className="ff-actions" role="alert">
+                    <span>A newer server version exists. Local edits are preserved.
+                        Reload the latest version before saving.</span>
+                    {!continued && <button onClick={() => {
+                        setContinued(true);
+                        controlsRef.current?.querySelector("select")?.focus();
+                    }}>Keep editing</button>}
+                    <button disabled={!!busy} onClick={() => setIntent("reload")}>Reload latest version</button>
                 </div>
-
+            )}
+            {validation && (
+                <section role="status" className="ff-result">
+                    <strong>{validation.valid ? "Workflow is ready" : "Draft needs attention"} · v{saved.version}</strong>
+                    {!validation.valid && <ul>{validation.errors.map((issue, i) => {
+                        const index = issue.path?.match(/^nodes[.](\d+)/)?.[1];
+                        const id = issue.nodeId ?? (index && saved.definition.nodes[Number(index)]?.id);
+                        const node = saved.definition.nodes.find(item => item.id === id);
+                        return <li key={i}>{node && node.label + " (" + node.id + ") · "}
+                            {issue.path && issue.path + " · "}{issue.message}</li>;
+                    })}</ul>}
+                </section>
             )}
 
+            {leaving ? (
+                <EditorDialog title={pending ? "Leave with unapplied node changes?" : "Leave the editor?"}
+                    cancel={cancel}>
+                    {busy ? <span role="status">{busy}…</span> : <>
+                        <button disabled={conflict} onClick={() => void resolve(true)}>
+                            {pending ? "Apply, save and leave" : "Save and leave"}
+                        </button>
+                        <button onClick={leave}>Discard and leave</button>
+                    </>}
+                </EditorDialog>
+            ) : intent === "reload" ? (
+                <EditorDialog title="Discard all local edits and unapplied fields?" cancel={cancel}>
+                    <button onClick={() => { setIntent(null); setContinued(false); void run("reload"); }}>
+                        Discard and reload
+                    </button>
+                </EditorDialog>
+            ) : intent && (
+                <EditorDialog title={typeof intent !== "string" && intent.type === "remove"
+                    ? "Continue with deletion? Unapplied changes to deleted nodes will be lost."
+                    : "Resolve unapplied node changes"} cancel={cancel}>
+                    <button onClick={() => void resolve(true)}>Apply and continue</button>
+                    <button onClick={() => void resolve(false)}>Discard and continue</button>
+                </EditorDialog>
+            )}
 
-            <div className={
-
-    selectedNode
-
-        ? "ff-editor-body ff-editor-body--configured"
-
-        : "ff-editor-body"
-
-}>
-
-    <WorkflowCanvas
-
-        definition={state.definition}
-
-        onMoveNodes={handleMove}
-
-        selection={state.selection}
-
-        onSelectionChange={handleSelectionChange}
-
-        onConnect={handleConnect}
-
-        onRemove={handleRemove}
-
-        onConnectionError={message =>
-            dispatch({ type: "error", message })
-        }
-
-    />
+            <div ref={controlsRef} inert={busy === "Reloading"}>
+                <NodePalette
+                    definition={state.definition}
+                    onAdd={handleAdd}
+                />
 
 
-    {selectedNode && (
+                <GraphControls
+                    definition={state.definition}
+                    selection={state.selection}
+                    selectedNode={selectedNode}
+                    onSelect={selection => request({ type: "focus", selection })}
+                    onConnect={handleConnect}
+                />
+                <div className="ff-editor-toolbar">
 
-        <NodeConfigPanel
+                    <span role="status">
+                        {selectedCount} selected
+                    </span>
 
-            key={selectedNode.id}
+                    <button
+                        type="button"
+                        className="workflow-secondary-button ff-delete-selection"
+                        disabled={selectedCount === 0}
+                        onClick={() => handleRemove(
+                            state.selection.nodeIds,
+                            state.selection.edgeIds
+                        )}
+                    >
 
-            node={selectedNode}
+                        <Trash2 size={17} aria-hidden="true" />
 
-            onApply={(nodeId, form) =>
+                        Delete selected
 
-                dispatch({
+                    </button>
 
-                    type: "configure",
+                </div>
 
-                    nodeId,
 
-                    form
+                {state.error && (
 
-                })
+                    <div className="auth-alert" role="alert">
+                        {state.error}
+                    </div>
 
-            }
+                )}
 
-        />
 
-    )}
-
-</div>
-
+                <div className={selectedNode ? "ff-editor-body ff-editor-body--configured" : "ff-editor-body"}>
+                    <WorkflowCanvas
+                        key={generation}
+                        definition={state.definition}
+                        onDropNode={handleAdd}
+                        onMoveNodes={handleMove}
+                        selection={state.selection}
+                        onSelectionChange={(kind, changes) => request({ type: "select", kind, changes })}
+                        onConnect={handleConnect}
+                        onRemove={handleRemove}
+                        onConnectionError={message => dispatch({ type: "error", message })}
+                    />
+                    {selectedNode && (
+                        <NodeConfigPanel
+                            key={selectedNode.id}
+                            node={selectedNode}
+                            draft={{ value: pending, change: value => {
+                                setPending(value);
+                                if (state.error) dispatch({ type: "error", message: null });
+                            } }}
+                            onApply={(nodeId, form) => dispatch({ type: "configure", nodeId, form })}
+                        />
+                    )}
+                </div>
+            </div>
         </>
-
     );
-
 }

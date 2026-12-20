@@ -6,12 +6,10 @@ FlowForge is a full-stack workflow automation platform being developed around a 
 
 ## Current Status
 
-Modules 1–8 are implemented, including workflow management,
-authentication, execution history interfaces, and optimistic
-concurrency control.
-
-The visual workflow editor, execution engine, background
-workers, and cloud deployment are upcoming milestones.
+Modules 1–9 include an authenticated [React Flow editor](docs/frontend/04-visual-editor.md)
+with versioned graph saves, server readiness validation and navigation protection.
+The execution engine, background workers and deployment are upcoming.
+See the [handover](PROJECT_STATUS.md) and [roadmap](ROADMAP.md).
 
 ## Implemented Features
 
@@ -47,7 +45,7 @@ The execution engine is not yet implemented.
 | Testing | Node.js Test Runner, Vitest, React Testing Library |
 | Version control | Git, GitHub |
 
-Planned technologies include React Flow, Redis, BullMQ,
+The editor uses React Flow. Planned technologies include Redis, BullMQ,
 Docker, and GitHub Actions.
 
 ## System Architecture
@@ -196,15 +194,15 @@ GET /api/health
 
 ## Automated Testing
 
-Module 8 verification baseline:
+Module 9 verification on an isolated local PostgreSQL instance
 
 | Suite | Test cases |
 |---|---:|
 | Backend | 132 |
 | PostgreSQL integration | 29 |
-| Frontend | 100 |
-| React component tests | 26 |
-| Total | 287 |
+| Frontend | 129 |
+| React component tests | 55 |
+| Total | 345 |
 
 ### Backend Verification
 
@@ -220,8 +218,8 @@ npm test
 npm run test:db
 ```
 
-Use only the configured local development database for
-database integration tests.
+Run database integration tests only against a confirmed isolated test instance.
+The local host, database and role guards alone do not establish isolation.
 
 ### Frontend Verification
 
@@ -256,7 +254,7 @@ npm run build
 - [x] Module 6 - Backend REST API Development
 - [x] Module 7 - Authentication and Authorization
 - [x] Module 8 - React Frontend Development
-- [ ] Module 9 - Visual Workflow Editor
+- [x] Module 9 - Visual Workflow Editor
 - [ ] Module 10 - Graph-Based Execution Engine
 - [ ] Module 11 - Conditional Branching and Data Transformation
 - [ ] Module 12 - Background Workers and Job Queues

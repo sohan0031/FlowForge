@@ -30,6 +30,10 @@ import { NODE_LABELS } from "./editor.model.ts";
 interface NodeConfigPanelProps {
 
     node: DraftWorkflowNode;
+    draft?: {
+        value: NodeConfigForm | null;
+        change: (value: NodeConfigForm | null) => void;
+    };
 
     onApply: (
         nodeId: string,
@@ -59,27 +63,25 @@ const operators = [
 export default function NodeConfigPanel({
 
     node,
-
+    draft,
     onApply
 
 }: NodeConfigPanelProps) {
 
     const panelId = useId();
 
-    const [form, setForm] = useState(
-        () => createNodeConfigForm(node)
-    );
+    const [local, setLocal] = useState<NodeConfigForm | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const initial = createNodeConfigForm(node);
+    const pending = draft ? draft.value : local;
+    const form = pending ?? initial;
+    const dirty = pending !== null;
 
-    const [error, setError] =
-        useState<string | null>(null);
-
-
-    const dirty =
-
-        JSON.stringify(form) !==
-
-        JSON.stringify(createNodeConfigForm(node));
-
+    function setForm(next: NodeConfigForm) {
+        const changed = (Object.keys(initial) as (keyof NodeConfigForm)[])
+            .some(key => next[key] !== initial[key]);
+        (draft?.change ?? setLocal)(changed ? next : null);
+    }
 
     function update<K extends keyof NodeConfigForm>(
 
@@ -89,13 +91,12 @@ export default function NodeConfigPanel({
 
     ) {
 
-        setForm(previous => ({
-
-            ...previous,
+        setForm({
+            ...form,
 
             [field]: value
 
-        }));
+        });
 
         setError(null);
 
@@ -126,7 +127,8 @@ export default function NodeConfigPanel({
 
             onApply(node.id, form);
 
-            setForm(createNodeConfigForm(updated));
+            if (draft) draft.change(null);
+            else setForm(createNodeConfigForm(updated));
 
             setError(null);
 
@@ -457,17 +459,15 @@ export default function NodeConfigPanel({
                                     const valueType =
                                         event.target.value as ValueType;
 
-                                    setForm(previous => ({
-
-                                        ...previous,
-
+                                    setForm({
+                                        ...form,
                                         valueType,
 
                                         value: valueType === "boolean"
                                             ? "true"
                                             : ""
 
-                                    }));
+                                    });
 
                                     setError(null);
 
@@ -651,8 +651,7 @@ export default function NodeConfigPanel({
 
                 <p className="ff-config-hint">
 
-                    Apply changes before selecting another node.
-                    Unapplied fields are discarded when selection changes.
+                    Apply changes to update the graph, or reset to the last applied values.
 
                 </p>
 

@@ -1243,3 +1243,27 @@ test("Rejects update responses with unexpected versions", async () => {
     }
 
 });
+
+test("Editor round trip preserves fractional coordinates, typed conditions and branch IDs", async () => {
+    const graph = structuredClone(DEFINITION);
+    graph.nodes[0].position = { x: -20.125, y: 103.75 };
+    const condition = graph.nodes[3];
+    assert.equal(condition.type, "condition");
+    condition.config = { field: "available", operator: "eq", value: false };
+
+    let stored = READY_WORKFLOW;
+    const api = createWorkflowApi(createApiClient(async (path, options) => {
+        assert.equal(path, PATH);
+        if (options?.method === "PUT") {
+            const body = JSON.parse(String(options.body));
+            assert.equal(body.expectedVersion, stored.version);
+            stored = { ...stored, definition: body.definition, version: stored.version + 1 };
+        }
+        return successResponse(stored);
+    }));
+    const saved = await api.update(WORKFLOW_ID, {
+        name: stored.name, description: stored.description, definition: graph, expectedVersion: 1
+    });
+    assert.equal(saved.version, 2);
+    assert.deepEqual((await api.get(WORKFLOW_ID)).definition, graph);
+});

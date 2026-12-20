@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Link, NavLink, Outlet } from "react-router";
 
 import {
@@ -38,6 +39,7 @@ const navigation = [
 
 export default function WorkspaceLayout() {
 
+    const confirmLogout = useRef<(() => void) | null>(null);
     const { user, logout } = useAuth();
 
     return (
@@ -138,7 +140,7 @@ export default function WorkspaceLayout() {
         <button
             type="button"
             className="workspace-logout"
-            onClick={logout}
+            onClick={() => (confirmLogout.current ?? logout)()}
             aria-label="Sign out"
             title="Sign out"
         >
@@ -163,7 +165,7 @@ export default function WorkspaceLayout() {
                 tabIndex={-1}
             >
 
-                <Outlet />
+                <Outlet context={confirmLogout} />
 
             </main>
 

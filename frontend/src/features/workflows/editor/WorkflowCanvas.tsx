@@ -31,7 +31,7 @@ import { Network } from "lucide-react";
 
 import type { DraftWorkflowDefinition } from "../workflow.definition.ts";
 
-import { toEditorGraph } from "./editor.model.ts";
+import { isNodeType, NODE_DRAG_TYPE, toEditorGraph, type WorkflowNodeType } from "./editor.model.ts";
 
 import type { EditorNode, EditorEdge } from "./editor.model.ts";
 
@@ -83,6 +83,8 @@ export interface WorkflowCanvasProps {
 
     definition: DraftWorkflowDefinition;
 
+    onDropNode?: (type: WorkflowNodeType, position: XYPosition) => void;
+
     onMoveNodes?: (
         updates: ReadonlyArray<{
             id: string;
@@ -118,6 +120,7 @@ type NodeView = Pick<
 export default function WorkflowCanvas({
 
     definition,
+    onDropNode,
     onMoveNodes,
     selection = EMPTY_SELECTION,
     onSelectionChange,
@@ -141,6 +144,7 @@ export default function WorkflowCanvas({
         ReactFlowInstance<EditorNode, EditorEdge> | null
     >(null);
 
+    const dropped = useRef(false);
     const previousCount = useRef(graph.nodes.length);
 
 
@@ -181,7 +185,7 @@ export default function WorkflowCanvas({
         const lastNode = graph.nodes.at(-1);
 
         if (
-            lastNode &&
+            lastNode && !dropped.current &&
             graph.nodes.length > previousCount.current
         ) {
 
@@ -193,6 +197,7 @@ export default function WorkflowCanvas({
 
         }
 
+        dropped.current = false;
         previousCount.current = graph.nodes.length;
 
     }, [graph.nodes]);
@@ -408,6 +413,21 @@ export default function WorkflowCanvas({
         <section
             className="ff-canvas"
             aria-label="Workflow graph"
+            onDragOver={event => {
+                if (onDropNode && event.dataTransfer.types.includes(NODE_DRAG_TYPE)) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "copy";
+                }
+            }}
+            onDrop={event => {
+                event.preventDefault();
+                const type = event.dataTransfer.getData(NODE_DRAG_TYPE);
+                const instance = instanceRef.current;
+                if (!instance || !onDropNode || !isNodeType(type)) return;
+                const position = instance.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+                dropped.current = true;
+                onDropNode(type, position);
+            }}
         >
 
             <ReactFlow<EditorNode, EditorEdge>

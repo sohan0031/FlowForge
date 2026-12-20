@@ -374,7 +374,7 @@ verified in the target development environment.
 
 ## 11. Next Milestone
 
-Module 9: Visual Workflow Editor.
+Module 10 — Graph-based workflow execution engine. The [Module 9 editor](../frontend/04-visual-editor.md) now uses existing get, update and validation endpoints.
 
 The editor will integrate with the existing authenticated
 workflow APIs, graph validation, and versioned updates.

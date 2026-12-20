@@ -9,6 +9,7 @@ automation platform.
 - Protected workspace navigation.
 - Dashboard and recent workflows.
 - Workflow management and validation.
+- [React Flow editor](../docs/frontend/04-visual-editor.md) with versioned saves, draft validation and unsaved-change protection.
 - Optimistic concurrency control.
 - Execution history and node result inspection.
 - Responsive layouts and structured error handling.
@@ -40,6 +41,5 @@ See the [frontend documentation](../docs/frontend/README.md).
 
 ## Upcoming Work
 
-- Visual workflow editor.
 - Execution controls and live progress.
 - Secure authentication session restoration.

@@ -1,13 +1,13 @@
 import { expect, test, vi } from "vitest";
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 
 import userEvent from "@testing-library/user-event";
 
 import {
-    MemoryRouter,
+    createMemoryRouter, createRoutesFromElements, RouterProvider,
     Route,
-    Routes
+    Link
 } from "react-router";
 
 import WorkflowEditorPage from
@@ -197,16 +197,10 @@ const workflow: WorkflowDetail = {
 
 
 function renderEditor() {
-
-    return render(
-
-        <MemoryRouter
-            initialEntries={[
-                `/workflows/${workflow.id}/editor`
-            ]}
-        >
-
-            <Routes>
+    const router = createMemoryRouter(createRoutesFromElements(
+        <>
+            <Route path="/workflows/:workflowId" element={<h1>Details</h1>} />
+            <Route path="/" element={<Link to="/workflows">Home</Link>} />
 
                 <Route element={<RequireAuth />}>
 
@@ -222,12 +216,10 @@ function renderEditor() {
                     element={<h1>Login required</h1>}
                 />
 
-            </Routes>
-
-        </MemoryRouter>
-
-    );
-
+            </>
+    ), { initialEntries: ["/", "/workflows/" + workflow.id + "/editor"] });
+    render(<RouterProvider router={router} />);
+    return router;
 }
 
 
@@ -578,4 +570,237 @@ test("Deletes a selected edge without deleting its nodes", async () => {
         mocks.requestData
     ).toHaveBeenCalledTimes(1);
 
+});
+const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+const click = (name: string) => userEvent.click(button(name));
+
+async function openDraft() {
+    mocks.authenticated = true;
+    let server = { ...workflow, description: "Retain this" };
+    mocks.requestData.mockReset().mockImplementation((_path, decode, options) => {
+        if (options.method === "PUT") {
+            server = { ...server, definition: options.body.definition, version: server.version + 1 };
+        }
+        return decode(options.method === "POST" ? { valid: true, errors: [] } : server);
+    });
+    const router = renderEditor();
+    await screen.findByText("Canvas: 1 nodes");
+    return router;
+}
+
+test("Selection is transient and reverting to the saved graph clears protection", async () => {
+    await openDraft();
+    expect(button("Save workflow").disabled).toBe(true);
+    await click("Add Output");
+    await click("Save workflow");
+    await click("Test select second node");
+    expect(button("Save workflow").disabled).toBe(true);
+    const field = screen.getByLabelText("Output message");
+    await userEvent.type(field, "Draft");
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    await click("Delete selected");
+    await click("Cancel");
+    expect(screen.getByDisplayValue("Draft")).toBe(field);
+    await click("Apply changes");
+    await userEvent.clear(field);
+    await click("Apply changes");
+    expect(button("Save workflow").disabled).toBe(true);
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+});
+
+test("Saves an incomplete draft once and retains edits made during PUT for the next version", async () => {
+    await openDraft();
+    await click("Add HTTP request");
+    let finish!: () => void;
+    mocks.requestData.mockImplementationOnce((_path, decode, options) =>
+        new Promise(resolve => {
+            finish = () => resolve(decode({ ...workflow, description: "Retain this",
+                definition: options.body.definition, version: 2 }));
+        }));
+    await click("Save workflow");
+    await click("Save workflow");
+    expect(mocks.requestData).toHaveBeenCalledTimes(2);
+    const request = mocks.requestData.mock.calls[1][2];
+    expect(request.method).toBe("PUT");
+    expect(request.body).toMatchObject({ name: workflow.name, description: "Retain this", expectedVersion: 1 });
+    expect(request.body.definition.nodes).toHaveLength(2);
+    await click("Add Output");
+    await act(async () => finish());
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+    mocks.requestData.mockImplementationOnce((_path, decode, options) =>
+        decode({ ...workflow, definition: options.body.definition, version: 3 }));
+    await click("Save workflow");
+    expect(mocks.requestData.mock.calls[2][2].body.expectedVersion).toBe(2);
+    expect(mocks.requestData.mock.calls[2][2].body.definition.nodes).toHaveLength(3);
+    expect(await screen.findByText(/Saved v3/)).toBeTruthy();
+});
+
+test("Rejects invalid pending fields, then applies valid fields before saving", async () => {
+    await openDraft();
+    await click("Add HTTP request");
+    await click("Test select second node");
+    const url = screen.getByLabelText("Request URL");
+    await userEvent.type(url, "https://example.com");
+    await click("Save workflow");
+    await click("Apply and continue");
+    expect(screen.getByRole("alert").textContent).toContain("approved");
+    expect(screen.getByDisplayValue("https://example.com")).toBe(url);
+    expect(mocks.requestData).toHaveBeenCalledTimes(1);
+    await userEvent.clear(url);
+    await userEvent.type(url, "https://dummyjson.com/products/1");
+    await click("Save workflow");
+    await click("Apply and continue");
+    expect(mocks.requestData.mock.calls[1][2].body.definition.nodes[1].config.url)
+        .toBe("https://dummyjson.com/products/1");
+});
+
+test("Conflicts retain edits until an explicit reload succeeds", async () => {
+    await openDraft();
+    await click("Add Output");
+    mocks.requestData.mockRejectedValueOnce(new ApiError("Conflict", 409, "WORKFLOW_VERSION_CONFLICT"));
+    await click("Save workflow");
+    await click("Keep editing");
+    expect(button("Save workflow").disabled).toBe(true);
+    await click("Test select second node");
+    await userEvent.type(screen.getByLabelText("Output message"), "Pending");
+    await click("Reload latest version");
+    await click("Cancel");
+    expect(screen.getByDisplayValue("Pending")).toBeTruthy();
+    expect(mocks.requestData).toHaveBeenCalledTimes(2);
+    await click("Reload latest version");
+    mocks.requestData.mockImplementationOnce((_path, decode) => decode({ ...workflow, version: 4, name: "Latest" }));
+    await click("Discard and reload");
+    expect(await screen.findByText("Latest")).toBeTruthy();
+    expect(screen.getByText("Canvas: 1 nodes")).toBeTruthy();
+    expect(screen.getByText(/Saved v4/)).toBeTruthy();
+});
+
+test("Save and leave retains work on failure, then retries before navigating", async () => {
+    await openDraft();
+    await click("Add Output");
+    const back = () => userEvent.click(screen.getByRole("link", { name: "Back to workflow details" }));
+    await back();
+    mocks.requestData.mockRejectedValueOnce(new Error("offline"));
+    await click("Save and leave");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText("Canvas: 2 nodes")).toBeTruthy();
+    await back();
+    await click("Save and leave");
+    expect(await screen.findByText("Details")).toBeTruthy();
+});
+
+test("Back navigation with pending fields can be cancelled or discarded", async () => {
+    const router = await openDraft();
+    await click("Add Output");
+    await click("Save workflow");
+    await click("Test select second node");
+    await userEvent.type(screen.getByLabelText("Output message"), "Unsaved");
+    await act(() => router.navigate(-1));
+    await click("Cancel");
+    expect(screen.getByDisplayValue("Unsaved")).toBeTruthy();
+    await act(() => router.navigate(-1));
+    await click("Discard and leave");
+    expect(await screen.findByText("Home")).toBeTruthy();
+});
+
+test("Validation handles HTTP success with issues and hides stale results after edits", async () => {
+    await openDraft();
+    mocks.requestData.mockImplementationOnce((_path, decode) => decode({
+        valid: false, errors: [{ code: "INVALID_OUT_DEGREE", nodeId: "n1", message: "Missing connection" }]
+    }));
+    await click("Validate workflow");
+    expect(await screen.findByText(/Missing connection/)).toBeTruthy();
+    await click("Add Output");
+    expect(screen.queryByText(/Missing connection/)).toBeNull();
+    await click("Save and validate");
+    expect(await screen.findByText(/Workflow is ready/)).toBeTruthy();
+    expect(mocks.requestData.mock.calls.slice(-3).map(call => call[2].method)).toEqual(["PUT", "POST", "GET"]);
+    let reply!: () => void;
+    mocks.requestData.mockImplementationOnce(() => new Promise(resolve => {
+        reply = () => resolve({ valid: true, errors: [] });
+    }));
+    await click("Validate workflow");
+    await click("Add HTTP request");
+    await act(async () => reply());
+    await waitFor(() => expect(button("Save and validate").disabled).toBe(false));
+    expect(screen.queryByText(/Workflow is ready/)).toBeNull();
+});
+
+test("A remote change during validation invalidates the response", async () => {
+    await openDraft();
+    mocks.requestData.mockResolvedValueOnce({ valid: true, errors: [] })
+        .mockImplementationOnce((_path, decode) => decode({ ...workflow, version: 2 }));
+    await click("Validate workflow");
+    expect(await screen.findByText(/newer server version/)).toBeTruthy();
+    expect(screen.queryByText(/Workflow is ready/)).toBeNull();
+});
+
+test("Expiry or a malformed save response never advances the local baseline", async () => {
+    await openDraft();
+    await click("Add Output");
+    mocks.requestData.mockImplementationOnce((_path, decode) => decode({ ...workflow, version: 2 }));
+    await click("Save workflow");
+    expect(await screen.findByText(/Saving failed/)).toBeTruthy();
+    mocks.requestData.mockRejectedValueOnce(new ApiError("Expired", 401, "UNAUTHORIZED"));
+    await click("Save workflow");
+    expect(await screen.findByText(/Session expired/)).toBeTruthy();
+    expect(screen.getByText(/Saved v1/)).toBeTruthy();
+    expect(screen.getByText("Canvas: 2 nodes")).toBeTruthy();
+});
+
+test("Keeps pending fields when reload fails and blocks blind conflict retries", async () => {
+    await openDraft();
+    await click("Add Output");
+    mocks.requestData.mockRejectedValueOnce(new ApiError("Conflict", 409, "WORKFLOW_VERSION_CONFLICT"));
+    await click("Save workflow");
+    await click("Test select second node");
+    await userEvent.type(screen.getByLabelText("Output message"), "Keep me");
+    await click("Reload latest version");
+    mocks.requestData.mockRejectedValueOnce(new ApiError("Gone", 404, "WORKFLOW_NOT_FOUND"));
+    await click("Discard and reload");
+    expect(await screen.findByText(/deleted or access denied/)).toBeTruthy();
+    expect(screen.getByDisplayValue("Keep me")).toBeTruthy();
+    expect(button("Save workflow").disabled).toBe(true);
+});
+
+test("Keyboard controls preserve branch choices and protect pending edits when selecting", async () => {
+    await openDraft();
+    for (const name of ["Condition", "Output", "Output"]) await click("Add " + name);
+    const choose = screen.getByRole("combobox", { name: "Choose element" });
+    await userEvent.selectOptions(choose, "2. Condition");
+    await userEvent.type(screen.getByLabelText("Field name"), "stock");
+    await userEvent.selectOptions(choose, "3. Output");
+    await click("Cancel");
+    expect(screen.getByDisplayValue("stock")).toBeTruthy();
+    await userEvent.selectOptions(choose, "3. Output");
+    await click("Discard and continue");
+    await userEvent.selectOptions(choose, "2. Condition");
+    expect(screen.getByLabelText<HTMLInputElement>("Field name").value).toBe("");
+    for (const [branch, target] of [["true", "3. Output"], ["false", "4. Output"]]) {
+        await userEvent.selectOptions(screen.getByRole("combobox", { name: "Branch" }), branch);
+        await userEvent.selectOptions(screen.getByRole("combobox", { name: "Connect to" }), target);
+        await click("Connect");
+    }
+    await click("Save workflow");
+    const { nodes, edges } = mocks.requestData.mock.calls[1][2].body.definition;
+    expect(edges).toMatchObject([
+        { source: nodes[1].id, target: nodes[2].id, branch: "true" },
+        { source: nodes[1].id, target: nodes[3].id, branch: "false" }
+    ]);
+});
+
+test("Leaving during validation aborts it without fetching a stale revision", async () => {
+    await openDraft();
+    let finish!: () => void;
+    mocks.requestData.mockImplementationOnce(() => new Promise(resolve => {
+        finish = () => resolve({ valid: true, errors: [] });
+    }));
+    await click("Validate workflow");
+    await userEvent.click(screen.getByRole("link", { name: "Back to workflow details" }));
+    expect(await screen.findByText("Details")).toBeTruthy();
+    expect(mocks.requestData.mock.calls[1][2].signal.aborted).toBe(true);
+    await act(async () => finish());
+    expect(mocks.requestData).toHaveBeenCalledTimes(2);
 });

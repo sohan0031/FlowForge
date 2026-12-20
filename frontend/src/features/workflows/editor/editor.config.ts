@@ -1,3 +1,4 @@
+import { sameValue } from "./editor.equal.ts";
 import {
     draftWorkflowNodeSchema
 } from "../workflow.definition.ts";
@@ -304,8 +305,7 @@ export function configureDraftNode(
 
     if (
         updated.label === current.label &&
-        JSON.stringify(updated.config) ===
-            JSON.stringify(current.config)
+        sameValue(updated.config, current.config)
     ) {
         return definition;
     }
