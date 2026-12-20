@@ -818,3 +818,13 @@ test("Manual execution posts to the owned workflow path and validates terminal r
         await assert.rejects(createMockApi(response).api.execute(WORKFLOW_ID), { code: "INVALID_RESPONSE" });
     }
 });
+
+test("Queued acceptance requires a matching workflow and a pending execution identifier", async () => {
+    const data = { executionId: EXECUTION_ID, workflowId: WORKFLOW_ID, status: "PENDING" };
+    assert.deepEqual(await createMockApi(data).api.execute(WORKFLOW_ID),
+        { id: EXECUTION_ID, workflowId: WORKFLOW_ID, status: "PENDING" });
+    for (const response of [{ ...data, workflowId: OTHER_ID }, { ...data, executionId: "invalid" },
+        { ...data, status: "RUNNING" }]) {
+        await assert.rejects(createMockApi(response).api.execute(WORKFLOW_ID), { code: "INVALID_RESPONSE" });
+    }
+});

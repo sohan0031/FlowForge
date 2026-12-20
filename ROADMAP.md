@@ -50,9 +50,9 @@ Implements top-level JSON field selection, strict typed predicates for all six o
 
 ## V0.8 — Reliability and automation
 
-### 12 — Background processing and queues · pending
+### 12 — Background processing and queues · implemented
 
-Use the direct coordinator, PostgreSQL outbox and planned Redis/BullMQ workers. Persist acceptance before returning 202, claim jobs atomically, bound concurrency, shut down safely and refresh active progress.
+[Queued mode](docs/backend/03-background-execution.md) commits acceptance before 202. Redis/BullMQ workers claim snapshots atomically, bound concurrency and drain on shutdown. Active editor and history views refresh automatically. Direct mode retains 201.
 
 **FR-17, 21–22, 26, 29, 34–35 · NFR-03, 07–09, 15.** Test publisher failure, API restart, duplicate delivery and worker shutdown. No accepted job disappears or creates duplicate logical runs. FR-29 remains optional beyond existing inspection.
 

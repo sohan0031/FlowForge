@@ -2,7 +2,7 @@
 
 **Status:** Authentication, workflow management,
 execution history retrieval, and versioned workflow
-updates are implemented, along with direct execution for all five MVP node types.
+updates are implemented, along with direct and queued execution for all five MVP node types.
 
 [Architecture index](README.md) | [Current REST API Implementation](../backend/01-rest-api-implementation.md)
 
@@ -38,7 +38,7 @@ Use stable error codes and sanitized messages. HTTP 204 has no body. The existin
 | PUT | `/api/workflows/:id` | Yes | 200 |
 | DELETE | `/api/workflows/:id` | Yes | 204 |
 | POST | `/api/workflows/:id/validate` | Yes | 200 |
-| POST | `/api/workflows/:id/execute` | Yes | 201 direct; 202 queued later |
+| POST | `/api/workflows/:id/execute` | Yes | 201 direct; 202 queued |
 | GET | `/api/workflows/:id/executions` | Yes | 200 |
 | GET | `/api/executions/:id` | Yes | 200 |
 | GET | `/api/executions/:id/nodes` | Yes | 200 |
@@ -97,9 +97,9 @@ The request waits for bounded execution. A recorded node failure is a FAILED exe
 
 The direct endpoint accepts an empty JSON object or no body and returns the same execution detail representation as GET with HTTP 201 for either terminal run status. Valid graphs using transform and condition nodes are accepted. Runtime missing fields or incompatible comparisons fail the corresponding node and run with persisted error details. Unselected subtrees are SKIPPED with reason Branch not selected. The server captures the latest owned saved revision at acceptance. See [bounds and recovery](../backend/02-direct-execution.md).
 
-## Background execution (later)
+## Background execution (EXECUTION_MODE=queued)
 
-Atomically create execution and outbox record, then return 202 with the execution ID once acceptance is durable. The outbox publisher dispatches the job, and the worker claims it, executes the saved snapshot, persists checkpoints and finalizes its state. Status may already have advanced by the time the client receives its response.
+The same POST accepts an empty object or no body. The API commits the execution, nodes and outbox row atomically before returning 202. See [queue limits and setup](../backend/03-background-execution.md). The outbox publisher dispatches the job, and the worker claims it, executes the saved snapshot, persists node outcomes and finalizes its state. Status may already have advanced by the time the client receives its response.
 
 Example accepted response:
 
@@ -127,7 +127,7 @@ For both stages, the status endpoint is the authoritative source of run progress
 
 A failed run can still be retrieved with HTTP 200. Return a structured error with code, sanitized message and node ID when applicable. Node results include type, status, bounded/redacted input and output, timestamps and duration. Future retry attempts require separate records.
 
-Initially poll active runs at a proposed two-second interval, with no overlapping requests. Stop on a terminal state or page departure; back off on repeated errors. SSE is a potential later improvement.
+Poll active runs two seconds after each response, with no overlapping requests. Stop on a terminal state or page departure; back off on repeated errors. SSE is a potential later improvement.
 
 ## Lists and idempotency
 

@@ -1,3 +1,4 @@
+import { activeStatus, executionPoll } from "./execution.poll.ts";
 import { useEffect, useState } from "react";
 
 import {
@@ -294,6 +295,8 @@ export default function NodeExecutionPanel({
         });
 
 
+        const poll = executionPoll(controller.signal, loadNodes);
+
         async function loadNodes(): Promise<void> {
 
             try {
@@ -308,6 +311,7 @@ export default function NodeExecutionPanel({
 
 
                 if (!controller.signal.aborted) {
+                    poll.update(response.items.some(item => activeStatus(item.status)));
 
                     setResult({
 
@@ -326,6 +330,7 @@ export default function NodeExecutionPanel({
                 }
 
             } catch (error) {
+                poll.retry(error);
 
                 if (controller.signal.aborted) {
 

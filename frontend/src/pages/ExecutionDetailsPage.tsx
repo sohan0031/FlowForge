@@ -1,3 +1,4 @@
+import { activeStatus, executionPoll } from "../features/executions/execution.poll.ts";
 import { useEffect, useState } from "react";
 
 import {
@@ -111,6 +112,8 @@ function ExecutionDetailsContent({
         });
 
 
+        const poll = executionPoll(controller.signal, loadExecution);
+
         async function loadExecution(): Promise<void> {
 
             try {
@@ -124,6 +127,7 @@ function ExecutionDetailsContent({
                 );
 
                 if (!controller.signal.aborted) {
+                    poll.update(activeStatus(execution.status));
 
                     setResult({
 
@@ -142,6 +146,7 @@ function ExecutionDetailsContent({
                 }
 
             } catch (error) {
+                poll.retry(error);
 
                 if (controller.signal.aborted) {
 

@@ -1,3 +1,4 @@
+import { executionMode } from "./config/queue.js";
 import { directExecutionService } from "./modules/executions/execution.run.js";
 import type { Express } from "express";
 
@@ -33,7 +34,7 @@ import { executionService } from
 import { createExecutionRouter } from
     "./modules/executions/execution.routes.js";
 
-export function createProductionApp(direct = directExecutionService): Express {
+export function createProductionApp(direct = directExecutionService, mode = executionMode()): Express {
 
     // Validate authentication configuration.
     const authConfig = readAuthConfig();
@@ -65,7 +66,8 @@ export function createProductionApp(direct = directExecutionService): Express {
     const executionRouter = createExecutionRouter(
         authenticate,
         executionService,
-        direct
+        direct,
+        mode === "queued"
     );
 
     return createApp({

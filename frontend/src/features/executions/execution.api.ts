@@ -335,6 +335,11 @@ export function decodeExecutionNodes(
 }
 
 
+const acceptedRun = z.strictObject({
+    executionId: z.uuid(), workflowId: z.uuid(), status: z.literal("PENDING")
+});
+export type RunResult = ExecutionDetail | { id: string; workflowId: string; status: "PENDING" };
+
 export function createExecutionApi(
     client: ExecutionApiClient
 ) {
@@ -425,9 +430,13 @@ export function createExecutionApi(
     }
 
 
-    async function execute(workflowId: string, signal?: AbortSignal): Promise<ExecutionDetail> {
+    async function execute(workflowId: string, signal?: AbortSignal): Promise<RunResult> {
         const id = validateResourceId(workflowId, "workflow");
         return client.requestData("/api/workflows/" + id + "/execute", value => {
+            const accepted = acceptedRun.safeParse(value);
+            if (accepted.success && sameId(accepted.data.workflowId, id)) {
+                return { id: accepted.data.executionId, workflowId: id, status: accepted.data.status };
+            }
             const parsed = executionDetailSchema.safeParse(value);
             if (!parsed.success || !sameId(parsed.data.workflowId, id) ||
                 !["COMPLETED", "FAILED"].includes(parsed.data.status)) throw invalidApiResponse();

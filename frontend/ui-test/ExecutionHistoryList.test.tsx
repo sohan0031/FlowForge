@@ -14,6 +14,7 @@ import {
 
 import {
 
+    act,
     render,
 
     screen,
@@ -529,6 +530,34 @@ describe("ExecutionHistoryList", () => {
 
     });
 
+
+    test("Polls active history serially and stops after completion", async () => {
+        vi.useFakeTimers();
+        try {
+            let finish!: (value: ExecutionPage) => void;
+            const pending = new Promise<ExecutionPage>(resolve => { finish = resolve; });
+            mocks.list.mockResolvedValueOnce({ items: [{ ...firstExecution, status: "PENDING" }], nextCursor: null })
+                .mockReturnValueOnce(pending);
+            await act(async () => { renderHistory(); });
+            await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+            expect(mocks.list).toHaveBeenCalledTimes(2);
+            await act(async () => { finish({ items: [{ ...firstExecution, status: "COMPLETED" }], nextCursor: null }); });
+            await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+            expect(mocks.list).toHaveBeenCalledTimes(2);
+        } finally { vi.useRealTimers(); }
+    });
+
+    test("Cancels scheduled refresh on unmount", async () => {
+        vi.useFakeTimers();
+        try {
+            mocks.list.mockResolvedValue({ items: [{ ...firstExecution, status: "RUNNING" }], nextCursor: null });
+            let dispose!: () => void;
+            await act(async () => { dispose = renderHistory().unmount; });
+            dispose();
+            await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+            expect(mocks.list).toHaveBeenCalledTimes(1);
+        } finally { vi.useRealTimers(); }
+    });
 
     test("Cancels pending requests when unmounted", async () => {
 

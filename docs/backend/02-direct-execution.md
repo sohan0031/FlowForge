@@ -18,7 +18,7 @@ The transaction creates the PENDING execution and pending node records from the 
 - HTTPS GET to the existing exact DummyJSON product allowlist. Runtime resolves IPv4 answers, rejects private, loopback, reserved, multicast and other non-public ranges, pins a validated address, checks the connected IP and preserves hostname-based TLS verification. Redirects and compressed/non-JSON/oversized responses are rejected.
 - Only explicit public product fields (id, title, description, category, price, discountPercentage, rating, stock, brand, sku, weight, availabilityStatus) with safe scalar JSON values are retained. Arbitrary response fields and raw network errors are excluded from history. This is deliberate data minimization for the credential-free demo.
 - A disconnected client can still have an accepted run. Check history before repeating a request with an uncertain outcome. Idempotency keys and automatic retry are later reliability work.
-- On startup, the exclusive database lock prevents a second API process from reconciling live runs. Interrupted PENDING/RUNNING executions become FAILED, active nodes become FAILED and pending nodes become SKIPPED. Recovery preserves terminal node results and does not replay work.
+- On startup, the exclusive database lock prevents a second API process from reconciling live runs. Interrupted direct PENDING/RUNNING executions become FAILED, active nodes become FAILED and pending nodes become SKIPPED. Recovery preserves terminal node results and does not replay work. [Queued runs](03-background-execution.md) are reconciled by workers only.
 
 ## Verification
 

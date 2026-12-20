@@ -34,7 +34,7 @@ flowchart TD
 
 The engine returns execution results to the coordinating service for persistence through repository contracts. It does not depend on Express request/response objects. During development, Vite proxies `/api` requests to Express. Production routing will be designed separately.
 
-## Target background execution topology
+## Background execution topology
 
 ```mermaid
 flowchart TD
@@ -46,11 +46,11 @@ flowchart TD
     Q --> W[Worker processes]
     W --> ENG[Custom graph engine]
     ENG --> EXT[Approved external APIs]
-    W -->|Status and checkpoints| DB
+    W -->|Status and node outcomes| DB
     API -->|Status and history queries| DB
 ```
 
-Background queues decouple execution duration from HTTP response time. The planned outbox and idempotent consumer address dual-write and duplicate-delivery risks; the queue alone does not provide exactly-once external effects.
+Background queues decouple execution duration from HTTP response time. The PostgreSQL outbox and idempotent consumer address dual-write and duplicate-delivery risks; the queue alone does not provide exactly-once external effects.
 
 ## Example workflow
 

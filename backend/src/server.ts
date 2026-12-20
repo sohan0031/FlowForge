@@ -1,3 +1,4 @@
+import { executionMode } from "./config/queue.js";
 import { Client } from "pg";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -121,8 +122,10 @@ async function start(): Promise<void> {
         console.log("PostgreSQL connected successfully.");
 
         const { reconcileInterruptedExecutions } = await import("./modules/executions/execution.run.js");
-        await acquireExecutionLock();
-        await reconcileInterruptedExecutions();
+        if (executionMode() === "direct") {
+            await acquireExecutionLock();
+            await reconcileInterruptedExecutions();
+        }
 
         // Start HTTP server.
         const listening = once(server, "listening");

@@ -6,9 +6,9 @@ FlowForge is a full-stack workflow automation platform being developed around a 
 
 ## Current Status
 
-Modules 1–11 include an authenticated [React Flow editor](docs/frontend/04-visual-editor.md)
+Modules 1–12 include an authenticated [React Flow editor](docs/frontend/04-visual-editor.md)
 with versioned graph saves, server readiness validation and navigation protection.
-Direct execution supports manual trigger, restricted product GET, field selection, typed conditional branching and output.
+Direct and [queued execution](docs/backend/03-background-execution.md) support manual trigger, restricted product GET, field selection, typed conditional branching and output.
 See the [handover](PROJECT_STATUS.md) and [roadmap](ROADMAP.md).
 
 ## Implemented Features
@@ -44,8 +44,7 @@ The editor can run a supported saved workflow and link to its persisted executio
 | Testing | Node.js Test Runner, Vitest, React Testing Library |
 | Version control | Git, GitHub |
 
-The editor uses React Flow. Planned technologies include Redis, BullMQ,
-Docker, and GitHub Actions.
+The editor uses React Flow. Optional queued mode uses Redis and BullMQ. See [worker setup and verification](docs/backend/03-background-execution.md).
 
 ## System Architecture
 
@@ -58,9 +57,11 @@ flowchart TD
     REPO --> PRISMA[Prisma ORM]
     PRISMA --> DB[(PostgreSQL)]
     SERVICES --> ENGINE[Workflow Execution Engine]
-    ENGINE -. Planned .-> QUEUE[Background Job Queue]
-    QUEUE -. Planned .-> WORKERS[Workers]
-    WORKERS -. Planned .-> DB
+    DB --> PUBLISHER[Outbox publisher]
+    PUBLISHER --> QUEUE[Redis and BullMQ]
+    QUEUE --> WORKERS[Workers]
+    WORKERS --> ENGINE
+    WORKERS --> DB
 ```
 
 FlowForge follows a modular monolith architecture with
@@ -193,15 +194,16 @@ GET /api/health
 
 ## Automated Testing
 
-Module 11 verification on an isolated local PostgreSQL instance
+Module 12 verification with isolated PostgreSQL and Redis
 
 | Suite | Test cases |
 |---|---:|
 | Backend | 147 |
 | PostgreSQL integration | 39 |
-| Frontend | 130 |
-| React component tests | 57 |
-| Total | 373 |
+| Queue integration | 7 |
+| Frontend | 131 |
+| React component tests | 59 |
+| Total | 383 |
 
 ### Backend Verification
 
@@ -215,6 +217,8 @@ npm run build
 npx tsc -p test/tsconfig.json
 npm test
 npm run test:db
+# Requires dedicated test Redis and PostgreSQL
+npm run test:queue
 ```
 
 Run database integration tests only against a confirmed isolated test instance.
@@ -256,7 +260,7 @@ npm run build
 - [x] Module 9 - Visual Workflow Editor
 - [x] Module 10 - Graph-Based Execution Engine
 - [x] Module 11 - Conditional Branching and Data Transformation
-- [ ] Module 12 - Background Workers and Job Queues
+- [x] Module 12 - Background Workers and Job Queues
 - [ ] Module 13 - Durable Execution and Failure Recovery
 - [ ] Module 14 - Webhooks and Scheduled Workflows
 - [ ] Module 15 - Security Hardening and Automated Testing
@@ -270,7 +274,7 @@ npm run build
   Refreshing the browser requires signing in again.
 - Secure session restoration and refresh tokens are planned
   for Module 15.
-- Background processing, durable recovery and scheduled triggers remain upcoming.
+- Durable recovery and scheduled triggers remain upcoming.
 - Direct execution supports a single API process per database.
 - The application is not yet publicly deployed.
 

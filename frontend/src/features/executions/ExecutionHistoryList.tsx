@@ -1,3 +1,4 @@
+import { activeStatus, executionPoll } from "./execution.poll.ts";
 import { useEffect, useState } from "react";
 
 import {
@@ -137,6 +138,8 @@ export default function ExecutionHistoryList({
         });
 
 
+        const poll = executionPoll(controller.signal, loadExecutions);
+
         async function loadExecutions(): Promise<void> {
 
             try {
@@ -165,6 +168,7 @@ export default function ExecutionHistoryList({
 
 
                 if (!controller.signal.aborted) {
+                    poll.update(page.items.some(item => activeStatus(item.status)));
 
                     setResult({
 
@@ -180,6 +184,7 @@ export default function ExecutionHistoryList({
                 }
 
             } catch (error) {
+                poll.retry(error);
 
                 if (controller.signal.aborted) {
 

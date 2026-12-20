@@ -14,7 +14,7 @@
 | 06 | Adjacency lists | Matrix wastes space for sparse graphs; edge lists alone require repeated scanning. |
 | 07 | Restricted DAG, one selected path | General DAG scheduling with joins and parallelism is more complex; defer until basic correctness. |
 | 08 | Fixed snapshots | Reading mutable definitions mid-run breaks consistency; snapshots cost storage. |
-| 09 | Direct execution first; Redis/BullMQ later | PostgreSQL queues are a viable alternative; dedicated queue infrastructure adds operational cost. |
+| 09 | Direct execution first, optional Redis/BullMQ in Module 12 | PostgreSQL queues are a viable alternative; dedicated queue infrastructure adds operational cost. |
 | 10 | Polling first | SSE and WebSockets are alternatives; polling is simpler but adds repeated reads. |
 | 11 | Restricted HTTP and predefined transformations | Arbitrary code and unrestricted destinations introduce unacceptable initial security exposure. |
 | 12 | Checkpoints, idempotency, outbox (later) | Blind retries can duplicate effects; reliable coordination requires transactional state and controlled recovery. |
@@ -32,9 +32,9 @@ Proposed indexes (final schema in Module 5): unique user email; workflow `(owner
 
 Reuse database clients and bound connection pools. Across six processes with ten connections each the upper bound is 60 connections. Avoid transactions held open while awaiting external HTTP. Keep history paginated and bound payloads; define retention before production.
 
-## Failure handling and durable processing (planned)
+## Failure handling and durable processing
 
-Direct MVP is fail-fast with persisted results but does not guarantee crash recovery. A crashed run may remain nonterminal until an explicit reconciliation mechanism is introduced. Later design includes atomic run claims, attempt tracking, leases or fencing to prevent stale workers from committing, transactional checkpoints and reconciliation of stranded runs.
+Direct startup reconciles unfinished direct runs. [Module 12](../backend/03-background-execution.md) adds durable queued acceptance, atomic claims and session locks. An orphaned active run fails without replay. Attempt tracking, fencing and resumable checkpoints remain future work.
 
 Retry transient failures only when the operation is safe to repeat. Use bounded exponential backoff, jitter and appropriate Retry-After handling. Invalid configuration is not retryable. Do not blindly retry non-idempotent external requests.
 
@@ -48,7 +48,7 @@ flowchart TD
     O --> P[Retryable publisher]
     P --> Q[(BullMQ / Redis)]
     Q --> W[Idempotent worker]
-    W --> C[Commit node result and checkpoint]
+    W --> C[Persist node result]
 ```
 
 The execution and outbox records commit together. Publisher retries can duplicate jobs; the worker must handle duplicates. A crash after an external side effect but before committing its result creates uncertainty. Checkpoints and internal deduplication cannot generally guarantee exactly-once effects across external systems. Require external idempotency or safe reconciliation when available; otherwise report uncertain outcomes rather than automatically replaying unsafe effects.
@@ -77,4 +77,4 @@ Later deploy compiled React assets and Express behind HTTPS routing, with Postgr
 
 Before describing a feature as implemented, confirm corresponding integration tests. Before claiming durability, inject process crashes, duplicate deliveries and publisher failures. Before claiming scalability, document the workload and measured latency/throughput. Before public deployment, verify authorization, request bounds, SSRF protections, redaction and operational recovery.
 
-Open decisions: final database schema and deletion/retention rules; auth/session lifecycle; exact per-node and run limits; persistence/checkpoint interface; queue acceptance and recovery mechanics; hosting, deployment and load-test configuration. Record changes here as implementation progresses.
+Open decisions: final database schema and deletion/retention rules; auth/session lifecycle; exact per-node and run limits; persistence/checkpoint interface; durable recovery mechanics; hosting, deployment and load-test configuration. Record changes here as implementation progresses.

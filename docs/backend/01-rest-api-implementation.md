@@ -369,13 +369,8 @@ npm test
 npm run test:db
 ```
 
-The baseline contains 67 application tests and 17
-database-dependent tests. Successful execution must be
-verified in the target development environment.
+See [current test evidence](../../PROJECT_STATUS.md).
 
-## 11. Next Milestone
+## 11. Execution
 
-Module 12 — Background processing and queues.
-
-The editor will integrate with the existing authenticated
-workflow APIs, graph validation, and versioned updates.
+The authenticated workflow execute endpoint supports [direct 201](02-direct-execution.md) and [queued 202](03-background-execution.md) modes. The history and node endpoints expose progress in both modes.

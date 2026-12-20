@@ -3,19 +3,43 @@ import { Link } from "react-router";
 import { useAuth } from "../../auth/auth.context.ts";
 import { ApiError } from "../../../services/api.ts";
 import { createExecutionApi } from "../../executions/execution.api.ts";
-import type { ExecutionDetail } from "../../executions/execution.types.ts";
+import type { RunResult } from "../../executions/execution.api.ts";
+import { activeStatus, executionPoll } from "../../executions/execution.poll.ts";
 import type { WorkflowDetail } from "../workflow.types.ts";
 
 export default function RunWorkflowButton({ workflow, disabled }: { workflow: WorkflowDetail; disabled: boolean }) {
     const client = useAuth();
     const active = useRef<AbortController | null>(null);
     const [running, setRunning] = useState(false);
-    const [last, setLast] = useState<ExecutionDetail | null>(null);
+    const [last, setLast] = useState<RunResult | null>(null);
     const [error, setError] = useState("");
     useEffect(() => () => active.current?.abort(), []);
 
+    const { requestData } = client;
+    const pendingId = last && activeStatus(last.status) ? last.id : null;
+    useEffect(() => {
+        if (!pendingId) return;
+        const controller = new AbortController();
+        const api = createExecutionApi({ requestData });
+        const poll = executionPoll(controller.signal, async () => {
+            try {
+                const updated = await api.get(pendingId, controller.signal);
+                if (controller.signal.aborted) return;
+                setError("");
+                setLast(updated);
+                poll.update(activeStatus(updated.status));
+            } catch (cause) {
+                if (controller.signal.aborted) return;
+                setError("Status refresh failed. Check execution history.");
+                poll.retry(cause);
+            }
+        });
+        poll.update(true);
+        return () => controller.abort();
+    }, [pendingId, requestData]);
+
     async function run() {
-        if (active.current || disabled || workflow.status !== "READY") return;
+        if (active.current || pendingId || disabled || workflow.status !== "READY") return;
         const controller = new AbortController();
         active.current = controller;
         setRunning(true);
@@ -37,7 +61,7 @@ export default function RunWorkflowButton({ workflow, disabled }: { workflow: Wo
     }
 
     return <div className="ff-actions">
-        <button type="button" disabled={running || disabled || workflow.status !== "READY"}
+        <button type="button" disabled={running || !!pendingId || disabled || workflow.status !== "READY"}
             onClick={() => void run()}>{running ? "Running…" : "Run saved workflow"}</button>
         {last && <span role="status">Run {last.status.toLowerCase()}. <Link to={"/executions/" + last.id}>View execution</Link></span>}
         {error && <span role="alert">{error}</span>}

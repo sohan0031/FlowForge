@@ -9,6 +9,15 @@ export { reconcileInterruptedExecutions } from "./execution.run.repository.js";
 
 const activeOwners = new Set<string>();
 
+export async function runClaimedGraph(id: string, graph: Parameters<typeof executeGraph>[0],
+    http: HttpHandler, disconnected?: AbortSignal) {
+    const deadline = AbortSignal.timeout(RUN_LIMITS.deadlineMs);
+    const signal = disconnected ? AbortSignal.any([deadline, disconnected]) : deadline;
+    const outcome = await executeGraph(graph, { executionId: id, signal }, http, createJournal(id));
+    disconnected?.throwIfAborted();
+    await finishRun(id, outcome);
+}
+
 export class DirectExecutionService {
     constructor(private readonly http: HttpHandler = createHttpHandler()) {}
 
@@ -22,10 +31,7 @@ export class DirectExecutionService {
             const { id, graph } = await acceptRun(ownerId, workflowId);
             executionId = id;
             await startRun(id);
-            const outcome = await executeGraph(graph, {
-                executionId: id, signal: AbortSignal.timeout(RUN_LIMITS.deadlineMs)
-            }, this.http, createJournal(id));
-            await finishRun(id, outcome);
+            await runClaimedGraph(id, graph, this.http);
             return await executionService.findById(ownerId, id);
         } catch (error) {
             if (executionId) {

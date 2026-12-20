@@ -6,6 +6,9 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "worker": "node dist/worker.js",
+    "worker:dev": "tsx src/worker.ts",
+    "test:queue": "tsx --test test/queueIntegration.test.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/app.test.ts test/requestValidation.test.ts test/workflowValidation.test.ts test/workflowService.test.ts test/workflowRoutes.test.ts test/executionService.test.ts test/executionRoutes.test.ts test/authConfig.test.ts test/passwordService.test.ts test/authService.test.ts test/tokenService.test.ts test/authenticate.test.ts test/passwordPolicy.test.ts test/authRateLimiter.test.ts test/authRoutes.test.ts test/productionApp.test.ts test/executionEngine.test.ts",
     "db:generate": "prisma generate --config prisma.config.ts",
@@ -30,6 +33,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "bullmq": "5.81.6",
     "dotenv": "18.0.10",
     "express": "^5.3.0",
     "express-rate-limit": "8.7.6",

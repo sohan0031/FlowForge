@@ -1,3 +1,4 @@
+import { acceptRun } from "./execution.run.repository.js";
 import { z } from "zod";
 import { parseRequest } from "../../common/validation/parseRequest.js";
 import { resourceIdParamsSchema } from "../../common/validation/common.schemas.js";
@@ -44,7 +45,8 @@ export function createExecutionRouter(
     authenticate: RequestHandler,
 
     service: ExecutionControllerService,
-    direct?: Pick<DirectExecutionService, "execute">
+    direct?: Pick<DirectExecutionService, "execute">,
+    queued = false
 
 ): Router {
 
@@ -59,6 +61,13 @@ export function createExecutionRouter(
             const ownerId = requireAuthenticatedUserId(res);
             const { id } = parseRequest(resourceIdParamsSchema, req.params);
             parseRequest(z.strictObject({}), req.body === undefined ? {} : req.body);
+            if (queued) {
+                const run = await acceptRun(ownerId, id, true);
+                res.status(202).json({ success: true, data: {
+                    executionId: run.id, workflowId: id, status: "PENDING"
+                } });
+                return;
+            }
             const execution = await direct.execute(ownerId, id);
             res.status(201).json({ success: true, data: execution });
         });

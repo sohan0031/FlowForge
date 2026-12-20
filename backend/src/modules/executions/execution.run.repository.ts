@@ -13,7 +13,7 @@ const nodeTypes = {
     condition: NodeType.CONDITION, output: NodeType.OUTPUT
 } as const;
 
-export async function acceptRun(ownerId: string, workflowId: string) {
+export async function acceptRun(ownerId: string, workflowId: string, queued = false) {
     return prisma.$transaction(async tx => {
         // Serialize acceptance with PUT and soft deletion. Release the row lock
         // before any handler executes or external I/O begins.
@@ -24,9 +24,19 @@ export async function acceptRun(ownerId: string, workflowId: string) {
         `;
         if (!rows[0]) throw new AppError(404, "WORKFLOW_NOT_FOUND", "Workflow not found");
         const graph = executableGraph(rows[0].definition);
+        if (queued) {
+            // Serialize admission across API processes even during a Redis outage.
+            await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(107063039, 12)`;
+            const outstanding = { status: { in: [...unfinished] }, outbox: { isNot: null } };
+            const ownerCount = await tx.execution.count({ where: { ...outstanding, workflow: { ownerId } } });
+            if (ownerCount || await tx.execution.count({ where: outstanding }) >= 1000) {
+                throw new AppError(429, "EXECUTION_LIMIT", "Execution capacity reached. Check execution history.");
+            }
+        }
         const run = await tx.execution.create({
             data: {
                 workflowId, workflowSnapshot: graph.snapshot,
+                ...(queued ? { outbox: { create: {} } } : {}),
                 nodeExecutions: { create: graph.snapshot.nodes.map(node => ({
                     nodeId: node.id, nodeType: nodeTypes[node.type]
                 })) }
@@ -114,7 +124,7 @@ export async function acquireDirectExecutionLock(client: Client): Promise<void> 
 // The direct MVP runs as a single API process. Called before listening.
 export async function reconcileInterruptedExecutions() {
     const rows = await prisma.execution.findMany({
-        where: { status: { in: [...unfinished] } }, select: { id: true }
+        where: { status: { in: [...unfinished] }, outbox: null }, select: { id: true }
     });
     for (const row of rows) await finishInterrupted(row.id);
 }
