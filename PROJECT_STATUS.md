@@ -43,4 +43,12 @@ SRS §§2 and 7 functional coverage includes queues, checkpoints, bounded retrie
 
 Read [AGENTS](AGENTS.md), [roadmap](ROADMAP.md), [SRS](FlowForge-SRS-v0.1.md), [engine design](docs/architecture/04-workflow-engine-design.md) and [API contracts](docs/architecture/05-api-contracts.md). Inspect Git status before editing.
 
-Keep Module 17A local until reviewed. Module 17B awaits authorization and the outstanding CI, platform, security and release checks.
+Module 17A has been reviewed and its synchronization is authorized with the directly related CI changes. Module 17B awaits authorization and the outstanding platform and release checks.
+
+## Module 17A hosted verification checkpoint
+
+GitHub API confirmed the repository is public. The workflow now verifies regression and full Compose smoke on both native Linux architectures using standard public-repository runners, with image-platform checks. A local review of deployment contexts added defensive exclusions for nested credentials and limited the PostgreSQL helper build context to its Dockerfile. No external deployment or image publication is enabled.
+
+The original intermittent webhook failure did not retain assertion diagnostics. Review identified shared Redis namespaces and retained database fixtures across test cases, allowing subsequent workers to interact with prior cases. Each case now has a separate namespace, checks for outstanding execution contamination, cleans only its own records, and awaits the TCP fault proxy shutdown. Six concurrent webhook deliveries must produce one 202 and five 409 responses. The execution wait reports terminal failure or timeout state without exposing payloads. The type check, clean PostgreSQL migrations, and three full isolated queue suites passed all 33 tests each. The historical failure did not reproduce, so its exact trigger remains unconfirmed.
+
+Hosted workflow results will be recorded after the reviewed commits are synchronized.

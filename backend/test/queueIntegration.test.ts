@@ -7,7 +7,7 @@ import { backoff, claim, createJournal, renew } from "../src/modules/executions/
 import { NodeFailure } from "../src/modules/executions/execution.engine.js";
 import { createHttpHandler } from "../src/modules/executions/execution.http.js";
 import { executionService } from "../src/modules/executions/execution.service.js";
-import { test, before, after } from "node:test";
+import { test, before, beforeEach, afterEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -28,7 +28,7 @@ import { acceptRun, finishInterrupted, startRun } from "../src/modules/execution
 import { setTimeout as delay } from "node:timers/promises";
 
 const config = workerConfig();
-const prefix = "test-" + randomUUID();
+let prefix: string;
 const definition = branchGraph();
 const owners: string[] = [];
 before(async () => {
@@ -45,7 +45,14 @@ before(async () => {
     const rows = await prisma.$queryRaw<{ data_directory: string }[]>`SHOW data_directory`;
     assert.equal(rows[0]?.data_directory.replaceAll("\\", "/").toLowerCase(), expected.replaceAll("\\", "/").toLowerCase());
 });
-after(async () => {
+// The publisher scans the database-wide outbox. Each serial case must own
+// its own namespace and remove its fixtures before the next worker starts.
+beforeEach(async () => {
+    prefix = "test-" + randomUUID();
+    const outstanding = await prisma.execution.count({ where: { status: { in: ["PENDING", "RUNNING"] } } });
+    assert.equal(outstanding, 0, "Queue test requires no outstanding executions from other fixtures");
+});
+afterEach(async () => {
     if (owners.length) {
         const where = { workflow: { ownerId: { in: owners } } };
         await prisma.executionOutbox.deleteMany({ where: { execution: where } });
@@ -53,9 +60,10 @@ after(async () => {
         await prisma.execution.deleteMany({ where });
         await prisma.workflow.deleteMany({ where: { ownerId: { in: owners } } });
         await prisma.user.deleteMany({ where: { id: { in: owners } } });
+        owners.length = 0;
     }
-    await prisma.$disconnect();
 });
+after(async () => { await prisma.$disconnect(); });
 async function make(graph = definition) {
     const owner = await prisma.user.create({ data: { name: "Fixture", email: randomUUID() + "@example.test", passwordHash: "disabled" } });
     owners.push(owner.id);
@@ -70,6 +78,19 @@ async function until(predicate: () => Promise<boolean>) {
     }
 }
 const read = (id: string) => prisma.execution.findUniqueOrThrow({ where: { id }, include: { outbox: true, nodeExecutions: true } });
+
+async function waitForWebhookCompletion(id: string) {
+    const deadline = Date.now() + 12000;
+    for (;;) {
+        const row = await read(id);
+        if (row.status === "COMPLETED") return;
+        const diagnostic = { status: row.status, generation: row.generation,
+            published: !!row.outbox?.publishedAt, error: (row.error as { code?: string } | null)?.code };
+        assert.notEqual(row.status, "FAILED", JSON.stringify(diagnostic));
+        assert.ok(Date.now() < deadline, "Webhook execution timed out: " + JSON.stringify(diagnostic));
+        await delay(30);
+    }
+}
 
 test("Outbox insertion failure rolls back the entire acceptance", async () => {
     const workflow = await make();
@@ -220,7 +241,7 @@ test("A worker started during a Redis outage publishes after reconnection withou
     } finally {
         offline = false;
         await worker.close();
-        proxy.close();
+        await new Promise<void>((resolve, reject) => proxy.close(error => error ? reject(error) : resolve()));
     }
 });
 
@@ -539,12 +560,12 @@ test("Verified raw webhook acceptance is private, concurrent replay-safe and run
         assert.equal(secret.length, 43);
         const ordinary = (await (await manage()).json()).data;
         assert.deepEqual(ordinary, { version: 1, webhookEnabled: true, schedule: null });
-        const results = await Promise.all([hook(secret, "event-1"), hook(secret, "event-1")]);
-        assert.deepEqual(results.map(r => r.status).sort(), [202, 409]);
+        const results = await Promise.all(Array.from({ length: 6 }, () => hook(secret, "event-1")));
+        assert.deepEqual(results.map(r => r.status).sort(), [202, 409, 409, 409, 409, 409]);
         const id = (await results.find(r => r.status === 202)!.json()).data.executionId;
         assert.ok((await read(id)).outbox);
         const worker = startWorker(config, prefix, job => consumeExecution(job, async () => ({ id: 1, stock: 3 })));
-        try { await until(async () => (await read(id)).status === "COMPLETED"); }
+        try { await waitForWebhookCompletion(id); }
         finally { await worker.close(); }
         const detail = await executionService.findById(flow.ownerId, id);
         assert.equal(detail.origin, "WEBHOOK");

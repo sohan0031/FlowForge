@@ -3,6 +3,11 @@ dist
 src/generated
 .env
 .env.*
+**/.env*
+**/*.key
+**/*.pem
+**/*.dump
+**/tls
 *.log
 coverage
 test

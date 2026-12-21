@@ -2,6 +2,11 @@ name: FlowForge CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'PROJECT_STATUS.md'
+      - 'ROADMAP.md'
+      - 'README.md'
+      - 'docs/**'
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +15,19 @@ permissions:
 
 jobs:
   regression:
-    runs-on: ubuntu-latest
+    name: Regression (${{ matrix.arch }})
+    if: ${{ github.event.repository.private == false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            machine: x86_64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            machine: aarch64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     services:
       postgres:
@@ -35,6 +52,8 @@ jobs:
       EXECUTION_MODE: direct
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22.24.0'
@@ -42,6 +61,10 @@ jobs:
           cache-dependency-path: |
             backend/package-lock.json
             frontend/package-lock.json
+      - name: Confirm native runner architecture
+        env:
+          EXPECTED_MACHINE: ${{ matrix.machine }}
+        run: test "$(uname -m)" = "$EXPECTED_MACHINE"
       - name: Generate disposable signing key
         run: |
           key=$(openssl rand -hex 32)
@@ -77,21 +100,48 @@ jobs:
           npm audit --audit-level=high
 
   containers:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    name: Containers (${{ matrix.arch }})
+    if: ${{ github.event.repository.private == false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            machine: x86_64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            machine: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
     env:
-      COMPOSE_PROJECT_NAME: ff17-smoke-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_PROJECT_NAME: ff17-smoke-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+      EXPECTED_ARCH: ${{ matrix.arch }}
+      EXPECTED_MACHINE: ${{ matrix.machine }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22.24.0'
       - name: Create disposable stack and validate configuration
         run: |
+          test "$(uname -m)" = "$EXPECTED_MACHINE"
+          test "$(docker info --format '{{.Architecture}}')" = "$EXPECTED_MACHINE"
           sh deploy/init-local.sh
           docker compose --env-file .env.production config --quiet
           docker compose --env-file .env.production build
           docker compose --env-file .env.production up -d --wait --wait-timeout 180
+      - name: Verify native architecture of every stack image
+        run: |
+          set -euo pipefail
+          docker compose --env-file .env.production config --images | sort -u > "$RUNNER_TEMP/flowforge-images"
+          while IFS= read -r image; do
+            platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")
+            echo "$image $platform"
+            test "$platform" = "linux/$EXPECTED_ARCH"
+          done < "$RUNNER_TEMP/flowforge-images"
       - name: Verify full stack and populated restore over HTTPS
         run: |
           docker compose --env-file .env.production cp proxy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/caddy-root.crt"
@@ -117,19 +167,3 @@ jobs:
           if [ -f .env.production ]; then
             docker compose --env-file .env.production -p "$COMPOSE_PROJECT_NAME" down --volumes --remove-orphans
           fi
-
-  arm64-build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
-      - uses: docker/setup-buildx-action@v3
-      - name: Verify ARM64 builds without publication
-        run: |
-          docker buildx build --platform linux/arm64 --target runtime backend
-          docker buildx build --platform linux/arm64 --target migration backend
-          docker buildx build --platform linux/arm64 frontend
-          docker buildx build --platform linux/arm64 deploy/postgres-image
