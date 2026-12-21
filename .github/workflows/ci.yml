@@ -33,12 +33,12 @@ jobs:
       postgres:
         image: postgres:17-bookworm
         env:
-          POSTGRES_USER: flowforge
+          POSTGRES_USER: flowforge_app
           POSTGRES_PASSWORD: ci-disposable-only
           POSTGRES_DB: flowforge
         ports: [5432/tcp]
         options: >-
-          --health-cmd "pg_isready -U flowforge -d flowforge"
+          --health-cmd "pg_isready -U flowforge_app -d flowforge"
           --health-interval 5s --health-timeout 5s --health-retries 12
       redis:
         image: redis:7.4-bookworm
@@ -73,7 +73,7 @@ jobs:
       - name: Backend regression and migrations
         working-directory: backend
         env:
-          DATABASE_URL: postgresql://flowforge:ci-disposable-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/flowforge
+          DATABASE_URL: postgresql://flowforge_app:ci-disposable-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/flowforge
           REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}
         run: |
           npm ci
