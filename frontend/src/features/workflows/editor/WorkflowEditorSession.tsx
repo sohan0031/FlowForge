@@ -1,3 +1,4 @@
+import TriggerManager from "./TriggerManager";
 import RunWorkflowButton from "./RunWorkflowButton";
 import GraphControls from "./GraphControls";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -454,6 +455,7 @@ export default function WorkflowEditorSession({
                 <p className="ff-local-note">Save before your session expires at{" "}
                     {new Date(expiresAt).toLocaleTimeString()}. Signing out clears local edits.</p>
             )}
+            <TriggerManager key={saved.id} id={saved.id} ready={saved.status === "READY" && !dirty && !busy && !conflict} />
             <RunWorkflowButton workflow={saved} disabled={dirty || !!busy || conflict} />
             {error && <p className="auth-alert" role="alert">{error}</p>}
             {conflict && (

@@ -374,6 +374,8 @@ export class ExecutionService {
             id: execution.id,
 
             workflowId: execution.workflowId,
+            origin: execution.origin,
+            scheduledAt: execution.scheduledAt,
 
             status: execution.status,
 

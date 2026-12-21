@@ -1,3 +1,4 @@
+import { ingressRouter, triggerRouter } from "./modules/triggers/trigger.routes.js";
 import { executionMode } from "./config/queue.js";
 import { directExecutionService } from "./modules/executions/execution.run.js";
 import type { Express } from "express";
@@ -71,6 +72,8 @@ export function createProductionApp(direct = directExecutionService, mode = exec
     );
 
     return createApp({
+        ingress: ingressRouter(),
+        triggers: triggerRouter(authenticate),
         auth: authRouter,
         workflows: workflowRouter,
         executions: executionRouter

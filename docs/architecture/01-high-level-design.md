@@ -6,7 +6,7 @@
 
 FlowForge allows authenticated users to create, edit, save, validate, run and inspect visual workflows. Its distinguishing technical component is a custom engine that interprets user-defined directed graphs instead of delegating orchestration to a third-party workflow engine.
 
-Initial node types: manual trigger, restricted HTTP request, predefined JSON field selection, conditional comparison and output. Each execution follows one selected path. Loops, joins, parallel fan-out and arbitrary user code are outside the initial scope. Webhooks and scheduled triggers belong to subsequent releases.
+Initial node types: manual trigger, restricted HTTP request, predefined JSON field selection, conditional comparison and output. Each execution follows one selected path. Loops, joins, parallel fan-out and arbitrary user code are outside the initial scope. [Webhooks and schedules](../backend/05-automatic-triggers.md) submit the saved workflow through the same durable execution path.
 
 ## Requirements and provisional targets
 

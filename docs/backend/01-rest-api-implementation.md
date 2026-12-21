@@ -373,4 +373,4 @@ See [current test evidence](../../PROJECT_STATUS.md).
 
 ## 11. Execution
 
-The authenticated workflow execute endpoint supports [direct 201](02-direct-execution.md) and [queued 202](03-background-execution.md) modes. The history and node endpoints expose progress in both modes. See [manual retry and idempotency contracts](../architecture/05-api-contracts.md#lists-and-idempotency) and [failure recovery](04-durable-execution.md).
+The authenticated workflow execute endpoint supports [direct 201](02-direct-execution.md) and [queued 202](03-background-execution.md) modes. The history and node endpoints expose progress in both modes. See [manual retry and idempotency contracts](../architecture/05-api-contracts.md#lists-and-idempotency) and [failure recovery](04-durable-execution.md). See [automatic triggers](05-automatic-triggers.md) for owner settings and signed ingress.

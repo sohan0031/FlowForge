@@ -364,6 +364,14 @@ function ExecutionDetailsContent({
 
                             <div>
 
+                                <dt>Origin</dt>
+                                <dd>{state.execution.origin ?? "MANUAL"}</dd>
+                            </div>
+                            {state.execution.scheduledAt && <div>
+                                <dt>Scheduled occurrence (UTC)</dt>
+                                <dd>{state.execution.scheduledAt}</dd>
+                            </div>}
+                            <div>
                                 <dt>Created at</dt>
 
                                 <dd>

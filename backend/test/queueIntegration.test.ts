@@ -1,3 +1,6 @@
+import { createHmac, randomBytes } from "node:crypto";
+import { configure, sweepSchedules, settings } from "../src/modules/triggers/trigger.repository.js";
+import { changeSchema, nextOccurrence } from "../src/modules/triggers/trigger.service.js";
 import { DirectExecutionService } from "../src/modules/executions/execution.run.js";
 import { spawn } from "node:child_process";
 import { backoff, claim, createJournal, renew } from "../src/modules/executions/execution.durable.js";
@@ -29,6 +32,7 @@ const prefix = "test-" + randomUUID();
 const definition = branchGraph();
 const owners: string[] = [];
 before(async () => {
+    process.env.WEBHOOK_MASTER_KEY = randomBytes(32).toString("hex");
     assert.ok(process.env.REDIS_URL);
     assert.equal(config.connection.host, "127.0.0.1");
     const url = new URL(process.env.DATABASE_URL ?? "");
@@ -491,4 +495,222 @@ test("Direct terminal responses and manual retries replay only the matching idem
     assert.notEqual(child.id, original.id);
     assert.equal((await retry()).id, child.id);
     assert.equal(calls, original.reliability!.maxAttempts + 1);
+});
+
+async function automaticFixture() {
+    const workflow = await make();
+    return prisma.workflow.update({ where: { id: workflow.id }, data: { status: "READY" } });
+}
+
+async function apiFixture() {
+    const flow = await automaticFixture();
+    const tokens = new TokenService(readAuthConfig());
+    const token = (await tokens.issueAccessToken(flow.ownerId)).accessToken;
+    const other = (await tokens.issueAccessToken(randomUUID())).accessToken;
+    const server = createServer(createProductionApp());
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base = "http://127.0.0.1:" + address.port + "/api";
+    const manage = (body?: object, auth = token) => fetch(base + "/workflows/" + flow.id + "/triggers", {
+        method: body ? "PUT" : "GET", headers: { Authorization: "Bearer " + auth, "Content-Type": "application/json" },
+        ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const hook = (secret: string, event: string, raw = '{ "private": "omit-test-value" }',
+        time = Math.floor(Date.now() / 1000), send = raw, type = "application/json") =>
+        fetch(base + "/webhooks/" + flow.id, { method: "POST", body: send, headers: {
+            "Content-Type": type, "X-FlowForge-Timestamp": String(time), "X-FlowForge-Event": event,
+            "X-FlowForge-Signature": "sha256=" + createHmac("sha256", secret).update(time + "." + event + "." + raw).digest("hex")
+        } });
+    return { flow, manage, hook, other, close: () => new Promise<void>(resolve => server.close(() => resolve())) };
+}
+
+test("Verified raw webhook acceptance is private, concurrent replay-safe and runs through Redis", async () => {
+    const { flow, manage, hook, other, close } = await apiFixture();
+    try {
+        const body = { action: "enable", version: 0 };
+        assert.equal((await manage(body, other)).status, 404);
+        assert.equal((await manage(undefined, other)).status, 404);
+        const response = await manage(body);
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        const { secret } = (await response.json()).data;
+        assert.equal(secret.length, 43);
+        const ordinary = (await (await manage()).json()).data;
+        assert.deepEqual(ordinary, { version: 1, webhookEnabled: true, schedule: null });
+        const results = await Promise.all([hook(secret, "event-1"), hook(secret, "event-1")]);
+        assert.deepEqual(results.map(r => r.status).sort(), [202, 409]);
+        const id = (await results.find(r => r.status === 202)!.json()).data.executionId;
+        assert.ok((await read(id)).outbox);
+        const worker = startWorker(config, prefix, job => consumeExecution(job, async () => ({ id: 1, stock: 3 })));
+        try { await until(async () => (await read(id)).status === "COMPLETED"); }
+        finally { await worker.close(); }
+        const detail = await executionService.findById(flow.ownerId, id);
+        assert.equal(detail.origin, "WEBHOOK");
+        assert.equal(detail.progress.completedNodes, 5);
+        const stored = JSON.stringify([detail, await read(id), await prisma.automation.findUnique({ where: { workflowId: flow.id } })]);
+        for (const value of [secret, "omit-test-value", "event-1"]) assert.ok(!stored.includes(value));
+        assert.equal((await hook(secret, "event-1")).status, 409);
+        assert.equal(await prisma.execution.count({ where: { workflowId: flow.id } }), 1);
+    } finally { await close(); }
+});
+
+test("Webhook rejects byte changes, stale timestamps, bad bodies, oversized requests and bursts", async () => {
+    const { flow, manage, hook, close } = await apiFixture();
+    try {
+        const key = (await (await manage({ action: "enable", version: 0 })).json()).data.secret;
+        assert.equal((await hook("wrong", "id")).status, 401);
+        assert.equal((await hook(key, "id", "{}", undefined, "{ }")).status, 401);
+        for (const offset of [-301, 302]) assert.equal((await hook(key, "id", "{}", Math.floor(Date.now()/1000) + offset)).status, 401);
+        for (const raw of ["[]", "{", "null"]) assert.equal((await hook(key, "id", raw)).status, 400);
+        assert.equal((await hook(key, "id", "{}", undefined, "{}", "text/plain")).status, 415);
+        assert.equal((await hook(key, "id", "x".repeat(16385))).status, 413);
+        let last = 0;
+        for (let i = 0; i < 25 && last !== 429; i++) last = (await hook("wrong", "id")).status;
+        assert.equal(last, 429);
+        assert.equal(await prisma.execution.count({ where: { workflowId: flow.id } }), 0);
+    } finally { await close(); }
+});
+
+test("Key rotation and revocation are versioned, disabled, draft and deleted workflows cannot admit", async () => {
+    const { flow, manage, hook, close } = await apiFixture();
+    try {
+        const issue = async (action: string, version: number) => (await (await manage({ action, version })).json()).data.secret;
+        const old = await issue("enable", 0);
+        const current = await issue("rotate", 1);
+        assert.notEqual(current, old);
+        assert.equal((await hook(old, "old")).status, 401);
+        assert.equal((await manage({ action: "revoke", version: 1 })).status, 409);
+        assert.equal((await manage({ action: "revoke", version: 2 })).status, 200);
+        assert.equal((await hook(current, "off")).status, 401);
+        const next = await issue("enable", 3);
+        await prisma.workflow.update({ where: { id: flow.id }, data: { status: "DRAFT" } });
+        assert.equal((await hook(next, "draft")).status, 422);
+        await prisma.workflow.update({ where: { id: flow.id }, data: { status: "READY", deletedAt: new Date() } });
+        assert.equal((await hook(next, "gone")).status, 404);
+        assert.equal((await manage()).status, 404);
+        assert.equal(await prisma.execution.count({ where: { workflowId: flow.id } }), 0);
+    } finally { await close(); }
+});
+
+test("Cron validation bounds frequency and handles IANA gaps, folds and fractional offsets", () => {
+    const valid = (expression: string, zone = "UTC") => changeSchema.safeParse({
+        action: "schedule", enabled: true, version: 0, expression, zone
+    }).success;
+    for (const invalid of ["* * * * *", "*/2 * * * *", "61 * * * *", "0 25 * * *", "0 9 * * 6-1"])
+        assert.equal(valid(invalid), false);
+    assert.equal(valid("0 9 * * 1-5", "Bad/Zone"), false);
+    assert.equal(valid("*/5 * * * *", "Asia/Kathmandu"), true);
+    const ny = "America/New_York";
+    const next = (expr: string, after: string, zone = ny) => nextOccurrence(expr, zone, new Date(after)).toISOString();
+    assert.equal(next("30 2 * * *", "2026-03-08T06:00Z"), "2026-03-09T06:30:00.000Z");
+    assert.equal(next("30 1 * * *", "2026-11-01T05:00Z"), "2026-11-01T05:30:00.000Z");
+    assert.equal(next("30 1 * * *", "2026-11-01T05:30Z"), "2026-11-01T06:30:00.000Z");
+    assert.equal(next("0 9 * * 1-5", "2026-12-18T04:00Z", "Asia/Kathmandu"), "2026-12-21T03:15:00.000Z");
+});
+
+const schedule = { action: "schedule", enabled: true, expression: "*/5 * * * *", zone: "UTC", version: 0 } as const;
+const beforeTick = new Date("2026-12-21T08:59:00Z");
+const tick = new Date("2026-12-21T09:00:00Z");
+
+test("Competing schedulers commit one UTC occurrence and preserve its identity through recovery", async () => {
+    const { id, ownerId } = await automaticFixture();
+    const first = await configure(id, ownerId, schedule, beforeTick);
+    assert.deepEqual(first.schedule?.nextAt, tick);
+    assert.equal(await sweepSchedules(beforeTick), 0);
+    const counts = await Promise.all([sweepSchedules(tick), sweepSchedules(tick)]);
+    assert.deepEqual(counts.sort(), [0, 1]);
+    assert.equal(await sweepSchedules(tick), 0);
+    const run = await prisma.execution.findFirstOrThrow({ where: { workflowId: id } });
+    assert.equal(run.origin, "SCHEDULED");
+    assert.deepEqual(run.scheduledAt, tick);
+    await claim(run.id, true);
+    await expire(run.id);
+    await reconcileWorkerRuns();
+    await Promise.all([consumeExecution(run.id, async () => ({ id: 1, stock: 5 })),
+        consumeExecution(run.id, async () => ({ id: 1, stock: 5 }))]);
+    const detail = await executionService.findById(ownerId, run.id);
+    assert.equal(detail.status, "COMPLETED");
+    assert.deepEqual(detail.scheduledAt, tick);
+    assert.equal(await prisma.execution.count({ where: { workflowId: id } }), 1);
+    await configure(id, ownerId, { action: "pause", version: 1 });
+});
+
+test("Scheduler restart skips stale occurrences, changes, pauses, removes and ignores deleted workflows", async () => {
+    const { id, ownerId } = await automaticFixture();
+    await assert.rejects(configure(id, randomUUID(), schedule, beforeTick), { statusCode: 404 });
+    await configure(id, ownerId, schedule, beforeTick);
+    const late = new Date("2026-12-21T09:47Z");
+    assert.equal(await sweepSchedules(late), 0);
+    assert.deepEqual((await settings(id, ownerId)).schedule?.nextAt, new Date("2026-12-21T09:50Z"));
+    await configure(id, ownerId, { ...schedule, expression: "0 11 * * *", version: 1 }, late);
+    assert.equal(await sweepSchedules(new Date("2026-12-21T09:50Z")), 0);
+    await configure(id, ownerId, { action: "pause", version: 2 });
+    assert.equal(await sweepSchedules(new Date("2026-12-21T11:00Z")), 0);
+    await configure(id, ownerId, { action: "remove", version: 3 });
+    assert.equal((await settings(id, ownerId)).schedule, null);
+    await configure(id, ownerId, { ...schedule, version: 4 }, beforeTick);
+    await prisma.workflow.update({ where: { id }, data: { deletedAt: new Date() } });
+    assert.equal(await sweepSchedules(tick), 0);
+    assert.equal(await prisma.execution.count({ where: { workflowId: id } }), 0);
+});
+
+test("Capacity rollback keeps the original due time until a worker can admit the occurrence", async () => {
+    const { id, ownerId } = await automaticFixture();
+    await configure(id, ownerId, schedule, beforeTick);
+    const manual = await acceptRun(ownerId, id, true);
+    assert.equal((await read(manual.id)).origin, "MANUAL");
+    assert.equal(await sweepSchedules(tick), 0);
+    assert.deepEqual((await settings(id, ownerId)).schedule?.nextAt, tick);
+    await finishInterrupted(manual.id);
+    assert.equal(await sweepSchedules(new Date("2026-12-21T09:04Z")), 1);
+    const scheduled = await prisma.execution.findFirstOrThrow({ where: { workflowId: id, origin: "SCHEDULED" } });
+    assert.deepEqual(scheduled.scheduledAt, tick);
+    await finishInterrupted(scheduled.id);
+    await configure(id, ownerId, { action: "remove", version: 1 });
+});
+
+test("An in-flight scheduler rechecks a pause committed while waiting for the workflow lock", async () => {
+    const { id, ownerId } = await automaticFixture();
+    await configure(id, ownerId, schedule, beforeTick);
+    let sweep!: Promise<number>;
+    await prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM workflows WHERE id = ${id}::uuid FOR UPDATE`;
+        await tx.automation.update({ where: { workflowId: id }, data: { version: { increment: 1 }, nextAt: null } });
+        sweep = sweepSchedules(tick);
+        await until(async () => {
+            const [result] = await tx.$queryRaw<{ waiting: boolean }[]>`
+                SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                    WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS waiting`;
+            return !!result?.waiting;
+        });
+    }, { timeout: 15000 });
+    assert.equal(await sweep, 0);
+    assert.equal(await prisma.execution.count({ where: { workflowId: id } }), 0);
+});
+
+test("Schedule edits cannot bypass the five-minute frequency floor", async () => {
+    const { id, ownerId } = await automaticFixture();
+    await configure(id, ownerId, schedule, beforeTick);
+    assert.equal(await sweepSchedules(tick), 1);
+    const run = await prisma.execution.findFirstOrThrow({ where: { workflowId: id } });
+    await finishInterrupted(run.id);
+    await configure(id, ownerId, { ...schedule, version: 1, expression: "1 * * * *" }, tick);
+    assert.equal(await sweepSchedules(new Date("2026-12-21T09:01Z")), 0);
+    await configure(id, ownerId, { action: "remove", version: 2 });
+});
+
+test("Direct and automatic requests share the per-owner outstanding execution limit", async () => {
+    const { flow, manage, hook, close } = await apiFixture();
+    try {
+        const { secret } = (await (await manage({ action: "enable", version: 0 })).json()).data;
+        const manual = await acceptRun(flow.ownerId, flow.id);
+        assert.equal((await hook(secret, "same-event")).status, 429);
+        await finishInterrupted(manual.id);
+        const accepted = await hook(secret, "same-event");
+        assert.equal(accepted.status, 202);
+        await assert.rejects(acceptRun(flow.ownerId, flow.id), { statusCode: 429 });
+        await finishInterrupted((await accepted.json()).data.executionId);
+    } finally { await close(); }
 });

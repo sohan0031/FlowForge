@@ -53,6 +53,7 @@ const NODES = `${DETAILS}/nodes`;
 // TEST FIXTURES
 
 const summary: ExecutionSummary = {
+    origin: "MANUAL", scheduledAt: null,
     id: EXECUTION,
     workflowId: WORKFLOW,
     status: "COMPLETED",

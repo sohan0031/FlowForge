@@ -62,9 +62,9 @@ Implements top-level JSON field selection, strict typed predicates for all six o
 
 **FR-21–23, 28, 30, 34–35 · NFR-07, 09, 12, 14.** Inject crashes around effects and commits. Test stale workers, key reuse conflicts, retry exhaustion and recovery. Resume eligible work only and never promise exactly-once external effects.
 
-### 14 — Automatic triggers, webhooks and scheduling · pending
+### 14 — Automatic triggers, webhooks and scheduling · implemented
 
-Use durable acceptance and deduplication from 12–13. Add owner-managed enable/disable controls, verified webhook ingress, replay protection, time-zone-aware schedules and trigger metadata.
+[Automatic triggers](docs/backend/05-automatic-triggers.md) use versioned owner settings, signed and deduplicated events, explicit IANA schedules and the durable outbox. History includes origin and UTC occurrence. See [V0.8 acceptance](PROJECT_STATUS.md#v08-acceptance).
 
 **FR-05, 10, 24–25, 34, 36 if applicable · NFR-05, 07, 09, 15.** Test invalid signatures, replays, disabled triggers, daylight-saving transitions and duplicate ticks. Each eligible event produces the intended owned run.
 

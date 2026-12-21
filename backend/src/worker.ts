@@ -1,3 +1,4 @@
+import { startScheduler } from "./modules/triggers/trigger.repository.js";
 import { prisma } from "./config/database.js";
 import { workerConfig } from "./config/queue.js";
 import { startWorker } from "./modules/executions/bull.queue.js";
@@ -6,6 +7,7 @@ async function main() {
     const config = workerConfig();
     await prisma.$queryRaw`SELECT 1`;
     const worker = startWorker(config);
+    const stopScheduler = startScheduler();
     let closing = false;
     async function shutdown() {
         if (closing) return;
@@ -13,7 +15,7 @@ async function main() {
         const deadline = setTimeout(() => process.exit(1), 45_000);
         deadline.unref();
         try {
-            await worker.close();
+            await Promise.all([stopScheduler(), worker.close()]);
             await prisma.$disconnect();
             clearTimeout(deadline);
         } catch {

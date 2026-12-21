@@ -43,6 +43,7 @@ const TIMESTAMP = new Date("2026-01-01T10:00:00.000Z");
 // TEST FIXTURES
 
 const summary: ExecutionSummary = {
+    origin: "MANUAL", scheduledAt: null,
     id: EXECUTION_ID,
     workflowId: WORKFLOW_ID,
     status: "FAILED",

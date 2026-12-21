@@ -11,6 +11,8 @@ export interface ApiRouters {
     auth: Router;
     workflows: Router;
     executions: Router;
+    triggers?: Router;
+    ingress?: Router;
 }
 
 export function createApp(
@@ -24,6 +26,9 @@ export function createApp(
     // Request logging.
     app.use(requestLogger);
 
+    // Webhooks authenticate the original bytes before any JSON parsing.
+    if (routers?.ingress) app.use("/api/webhooks", routers.ingress);
+
     // JSON request parsing.
     app.use(express.json({
         limit: "1mb"
@@ -34,6 +39,7 @@ export function createApp(
 
     // Application API routes.
     if (routers) {
+        if (routers.triggers) app.use("/api", routers.triggers);
 
         app.use(
             "/api/auth",

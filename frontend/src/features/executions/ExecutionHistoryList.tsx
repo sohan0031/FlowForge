@@ -494,6 +494,7 @@ export default function ExecutionHistoryList({
 
                                         <th scope="col">Execution ID</th>
 
+                                        <th scope="col">Origin</th>
                                         <th scope="col">Status</th>
 
                                         <th scope="col">Created</th>
@@ -527,6 +528,7 @@ export default function ExecutionHistoryList({
 </Link>
 
                                             </td>
+                                            <td>{execution.origin ?? "MANUAL"}</td>
 
 
                                             <td>

@@ -38,6 +38,8 @@ export const executionSummarySchema = z.object({
     id: z.uuid(),
 
     workflowId: z.uuid(),
+    origin: z.enum(["MANUAL", "SCHEDULED", "WEBHOOK"]).optional(),
+    scheduledAt: nullableTimestampSchema.optional(),
 
     status: executionStatusSchema,
 

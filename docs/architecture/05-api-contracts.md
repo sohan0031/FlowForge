@@ -39,6 +39,8 @@ Use stable error codes and sanitized messages. HTTP 204 has no body. The existin
 | DELETE | `/api/workflows/:id` | Yes | 204 |
 | POST | `/api/workflows/:id/validate` | Yes | 200 |
 | POST | `/api/workflows/:id/execute` | Yes | 201 direct; 202 queued |
+| GET, PUT | `/api/workflows/:id/triggers` | Yes | 200 owner configuration, versioned changes |
+| POST | `/api/webhooks/:id` | Signed | 202 queued, 409 duplicate event |
 | POST | `/api/executions/:id/retry` | Yes | 201 direct or 202 queued for a new eligible child |
 | GET | `/api/workflows/:id/executions` | Yes | 200 |
 | GET | `/api/executions/:id` | Yes | 200 |
@@ -153,7 +155,7 @@ POST /api/executions/:id/retry accepts no body or an empty object. Missing, fore
 | 500 | Unexpected internal failure |
 | 503 | Required service temporarily unavailable |
 
-Future APIs for scheduling, webhook triggers, cancellation and session refresh are deferred. Contract examples are illustrative and will be refined alongside implementation and integration tests.
+See [trigger actions, webhook signature format and schedule policy](../backend/05-automatic-triggers.md). Execution summaries and details include origin (MANUAL, WEBHOOK or SCHEDULED) and scheduledAt (UTC ISO string for scheduled runs, otherwise null). Only webhook issuance and rotation return a signing key. Cancellation and session refresh remain deferred.
 
 
 ## Implemented Workflow Concurrency Contract

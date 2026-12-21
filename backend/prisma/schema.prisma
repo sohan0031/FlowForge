@@ -78,6 +78,7 @@ model Workflow {
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
+  automation Automation?
   executions Execution[]
 
   @@index([ownerId, updatedAt(sort: Desc), id(sort: Desc)])
@@ -88,7 +89,22 @@ model Workflow {
 // EXECUTION MODEL
 // ==========================================
 
+model Automation {
+  workflowId String @id @map("workflow_id") @db.Uuid
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  version Int @default(1)
+  hookSalt String? @map("hook_salt")
+  expression String?
+  zone String?
+  nextAt DateTime? @map("next_at") @db.Timestamptz(3)
+
+  @@index([nextAt, workflowId])
+  @@map("automations")
+}
+
 model Execution {
+  origin String @default("MANUAL")
+  scheduledAt DateTime? @map("scheduled_at") @db.Timestamptz(3)
   id               String          @id @default(uuid()) @db.Uuid
   workflowId       String          @map("workflow_id") @db.Uuid
   workflowSnapshot Json            @map("workflow_snapshot") @db.JsonB

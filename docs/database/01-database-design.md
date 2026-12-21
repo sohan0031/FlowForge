@@ -215,3 +215,7 @@ operations and targeted cleanup of temporary fixtures.
 ## Execution durability (Modules 12–13)
 
 The optional execution_outbox record identifies queued runs. Execution generation and lease expiry fence worker transactions. The checkpoint stores the last completed node and its selected successor. Completed output stays in node_executions. The execution_attempts table records each claim and node attempt, timing, failure code and scheduled delay. A unique request digest scopes submission keys across workflows by owner and operation. A unique retry_of column allows one child per original execution. See [backup, recovery and upgrade procedures](../backend/04-durable-execution.md).
+
+## Automatic triggers (Module 14)
+
+One versioned automations row per workflow holds an optional webhook salt and schedule. A null next_at disables scheduling. Trigger changes and admission serialize on the workflow row. An execution stores its origin, optional UTC occurrence and a unique scoped request digest. See [trigger operations](../backend/05-automatic-triggers.md).

@@ -597,3 +597,7 @@
     color: var(--text-primary);
 }
 .ff-actions :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ff-triggers { min-width: 0; width: 100%; overflow-wrap: anywhere; }
+.ff-triggers input { display: block; max-width: 100%; background: inherit; color: inherit; border: 1px solid currentColor; border-radius: 6px; padding: .5rem; }
+.ff-triggers code { user-select: all; }

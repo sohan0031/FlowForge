@@ -39,6 +39,8 @@ const executionSummarySelect = {
     id: true,
 
     workflowId: true,
+    origin: true,
+    scheduledAt: true,
 
     status: true,
 
