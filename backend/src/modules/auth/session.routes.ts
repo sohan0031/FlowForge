@@ -1,3 +1,4 @@
+import { log } from "../../middleware/requestLogger.js";
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { AppError } from "../../common/errors/AppError.js";
@@ -54,7 +55,7 @@ export function sessions(tokens: TokenService, send: Delivery) {
         res.status(202).json({ success: true, data: { accepted: true } });
         // Keep account lookup and provider latency outside the public response.
         void createReset(email).then(token => token ? send(email, token) : undefined)
-            .catch(() => console.error("Password reset delivery unavailable"));
+            .catch(() => log("Password reset delivery unavailable", {}, "error"));
     });
     router.post("/reset-password", async (req, res) => {
         const { token, password } = parseRequest(z.strictObject({

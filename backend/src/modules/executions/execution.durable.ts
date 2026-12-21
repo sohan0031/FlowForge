@@ -29,10 +29,13 @@ async function clock(tx: Tx) {
 
 // Serialize claims, journal commits and expiry checks on the same parent row.
 async function lock(tx: Tx, id: string) {
-    await tx.$queryRaw`SELECT id FROM executions WHERE id = ${id}::uuid FOR UPDATE`;
-    return tx.execution.findUnique({ where: { id }, select: {
-        status: true, generation: true, startedAt: true, leaseUntil: true, outbox: { select: { executionId: true } }
-    } });
+    // The outbox is immutable in membership after acceptance. Read it with the locked row.
+    type Locked = Pick<Execution, "status" | "generation" | "startedAt" | "leaseUntil"> & { outbox: boolean };
+    const [row] = await tx.$queryRaw<Locked[]>`
+        SELECT e.status::text AS status, e.generation, e.started_at AS "startedAt", e.lease_until AS "leaseUntil",
+               EXISTS (SELECT 1 FROM execution_outbox o WHERE o.execution_id = e.id) AS outbox
+        FROM executions e WHERE e.id = ${id}::uuid FOR UPDATE OF e`;
+    return row;
 }
 
 export async function claim(id: string, queued: boolean) {

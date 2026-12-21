@@ -803,3 +803,62 @@ test("Production security rejects insecure configuration and response projection
     const { productPayload } = await import("../src/modules/executions/execution.http.js");
     assert.deepEqual(productPayload({ id: 1, title: "Bearer example", apiKey: "omit" }), { id: 1, title: "[REDACTED]" });
 });
+
+test("Monitoring flags overdue, saturated and unavailable workers", async () => {
+    const { alerts } = await import("../src/operations.js");
+    assert.deepEqual(alerts(false, 0, 0, 0, 0, 0), []);
+    assert.deepEqual(alerts(true, 0, 60, 0, 0, 0), ["worker_or_redis_unavailable", "old_pending_work"]);
+    assert.deepEqual(alerts(true, 1, 1, 800, 2, 2), ["worker_saturation", "queue_pressure"]);
+});
+
+test("Private metrics correlate queued admission, track retries and withdraw stopped workers", async () => {
+    const { monitorWorker } = await import("../src/operations.js");
+    const old = process.env.OPS_TOKEN;
+    const secret = randomBytes(32).toString("hex");
+    process.env.OPS_TOKEN = secret;
+    const server = createServer(createProductionApp(undefined, "queued"));
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base = "http://127.0.0.1:" + address.port + "/api/";
+    const probe = (path = "ready") => fetch(base + "ops/" + path, { headers: { authorization: "Bearer " + secret } });
+    try {
+        assert.equal((await fetch(base + "ops/metrics")).status, 404);
+        assert.equal((await probe()).status, 503);
+        const initial = await (await probe("metrics")).json();
+        const workflow = await make();
+        const token = (await new TokenService(readAuthConfig()).issueAccessToken(workflow.ownerId)).accessToken;
+        const response = await fetch(base + "workflows/" + workflow.id + "/execute", { method: "POST",
+            headers: { authorization: "Bearer " + token, "X-Request-Id": "untrusted" } });
+        assert.equal(response.status, 202);
+        const id = (await response.json()).data.executionId;
+        const correlation = response.headers.get("x-request-id");
+        assert.match(correlation!, /^[0-9a-f-]{36}$/);
+        assert.equal((await read(id)).requestId, correlation);
+        let calls = 0;
+        const http = createHttpHandler({
+            async resolve() { return ["8.8.8.8"]; },
+            async get() { return { status: calls++ ? 200 : 503, contentType: "application/json",
+                body: Buffer.from('{"id":1,"stock":3}') }; }
+        });
+        const worker = startWorker(config, prefix, job => consumeExecution(job, http));
+        const stop = monitorWorker(worker, config.concurrency);
+        try {
+            await until(async () => (await read(id)).status === "COMPLETED" && (await probe()).ok);
+            const metrics = await (await probe("metrics?private=untrusted")).json();
+            assert.equal(metrics.workers.slots, config.concurrency);
+            assert.equal(metrics.redisObserved, true);
+            assert.equal(metrics.retries, initial.retries + 1);
+            assert.ok(metrics.runs.some((r: { status: string }) => r.status === "COMPLETED"));
+            assert.ok(metrics.db[0].numbackends > 0);
+            assert.ok(metrics.api.routes["GET ops"].serverErrors >= 1);
+            for (const value of [id, secret, token, "untrusted"]) assert.ok(!JSON.stringify(metrics).includes(value));
+        } finally { await stop(); await worker.close(); }
+        assert.equal((await probe()).status, 503);
+    } finally {
+        if (old === undefined) delete process.env.OPS_TOKEN;
+        else process.env.OPS_TOKEN = old;
+        await new Promise<void>(resolve => server.close(() => resolve()));
+    }
+});

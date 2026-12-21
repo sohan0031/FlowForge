@@ -1,3 +1,4 @@
+import { log } from "../../middleware/requestLogger.js";
 import { AppError } from "../../common/errors/AppError.js";
 import { executionService } from "./execution.service.js";
 import { executeGraph, RUN_LIMITS } from "./execution.engine.js";
@@ -14,11 +15,15 @@ const activeOwners = new Set<string>();
 
 export async function runClaimedGraph(run: Execution, graph: Parameters<typeof executeGraph>[0],
     http: HttpHandler, disconnected?: AbortSignal) {
+    const started = performance.now();
+    const fields = { requestId: run.requestId, executionId: run.id, generation: run.generation };
+    log("execution_started", fields);
     const resume = await resumePoint(run);
     const remaining = await remainingBudget(run);
     const budget = remaining <= 0 ? AbortSignal.abort() : AbortSignal.timeout(remaining);
     const signal = disconnected ? AbortSignal.any([budget, disconnected]) : budget;
-    await executeGraph(graph, { executionId: run.id, signal }, http, createJournal(run, disconnected), resume);
+    const outcome = await executeGraph(graph, { executionId: run.id, signal }, http, createJournal(run, disconnected), resume);
+    log("execution_finished", { ...fields, status: outcome.status, durationMs: Math.round(performance.now() - started) });
 }
 
 export class DirectExecutionService {
@@ -41,7 +46,7 @@ export class DirectExecutionService {
         } catch (error) {
             if (executionId) {
                 try { await finishInterrupted(executionId); }
-                catch { console.error("Execution reconciliation failed; restart reconciliation required"); }
+                catch { log("Execution reconciliation failed; restart reconciliation required", {}, "error"); }
             }
             throw error;
         } finally {

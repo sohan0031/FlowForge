@@ -11,6 +11,7 @@ export interface ApiRouters {
     auth: Router;
     workflows: Router;
     executions: Router;
+    operations?: Router;
     triggers?: Router;
     ingress?: Router;
     security?: express.RequestHandler;
@@ -46,6 +47,7 @@ export function createApp(
 
     // Application API routes.
     if (routers) {
+        if (routers.operations) app.use("/api/ops", routers.operations);
         if (routers.triggers) app.use("/api", routers.triggers);
 
         app.use(

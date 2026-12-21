@@ -1,0 +1,8 @@
+BEGIN;
+ALTER TABLE executions ADD COLUMN request_id UUID;
+CREATE TABLE worker_pulses (
+    id UUID PRIMARY KEY, seen TIMESTAMPTZ(3) NOT NULL,
+    online BOOLEAN NOT NULL, slots INTEGER NOT NULL, waiting INTEGER NOT NULL,
+    active INTEGER NOT NULL, processed INTEGER NOT NULL, failures INTEGER NOT NULL, rss INTEGER NOT NULL
+);
+COMMIT;

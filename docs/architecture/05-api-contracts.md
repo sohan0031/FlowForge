@@ -22,13 +22,15 @@ Failure:
 {"success":false,"code":"INVALID_WORKFLOW","message":"Workflow validation failed","errors":[{"code":"CYCLE_DETECTED","message":"Workflow contains a directed cycle"}]}
 ```
 
-Use stable error codes and sanitized messages. HTTP 204 has no body. The existing `/api/health` response remains a simple exception. DTOs must exclude password hashes and sensitive credentials.
+Use stable error codes and sanitized messages. HTTP 204 has no body. Health and [operator probes](../backend/06-operations.md) return direct JSON objects. DTOs must exclude password hashes and sensitive credentials.
 
 ## Endpoint catalogue
 
 | Method | Endpoint | Auth | Success |
 |---|---|---|---|
 | GET | `/api/health` | No | 200 |
+| GET | `/api/ops/ready` | Independent operations bearer | 200 or 503 |
+| GET | `/api/ops/metrics` | Independent operations bearer | 200 or 503 |
 | POST | `/api/auth/register` | No | 201 |
 | POST | `/api/auth/login` | No | 200 |
 | GET | `/api/auth/me` | Yes | 200 |

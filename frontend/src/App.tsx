@@ -1,4 +1,3 @@
-import RecoveryPage from "./pages/RecoveryPage";
 import {
     Routes,
     Route,
@@ -40,6 +39,7 @@ import ExecutionDetailsPage from "./pages/ExecutionDetailsPage";
 import { lazy, Suspense } from "react";
 
 
+const RecoveryPage = lazy(() => import("./pages/RecoveryPage"));
 const WorkflowEditorPage = lazy(
     () => import("./pages/WorkflowEditorPage")
 );
@@ -68,7 +68,7 @@ export default function App() {
             <Route element={<PublicOnlyRoute />}>
 
                 <Route element={<AuthLayout />}>
-                    <Route path="/recover" element={<RecoveryPage />} />
+                    <Route path="/recover" element={<Suspense fallback={<p role="status">Loading recovery…</p>}><RecoveryPage /></Suspense>} />
 
                     <Route
     path="/login"

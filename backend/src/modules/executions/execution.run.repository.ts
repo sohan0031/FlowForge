@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { requestId } from "../../middleware/requestLogger.js";
 import { claim, cursor, interrupt, retryPolicy, transient } from "./execution.durable.js";
 import type { Client } from "pg";
 import { prisma } from "../../config/database.js";
@@ -82,6 +83,7 @@ async function insertRun(tx: Prisma.TransactionClient, ownerId: string, workflow
     const run = await tx.execution.create({
         data: {
             workflowId, workflowSnapshot: graph.snapshot, revision: parent?.revision ?? saved.version,
+            requestId: requestId() ?? randomUUID(),
             origin: source?.origin ?? "MANUAL", scheduledAt: source?.origin === "SCHEDULED" ? source.at : null,
             requestHash, retryOf, ...retryPolicy(),
             ...(parent?.checkpoint ? { checkpoint: parent.checkpoint } : {}),

@@ -55,8 +55,13 @@ export function security(): RequestHandler {
         const path = req.path.toLowerCase().replace(/\/+$/, "");
         const action = path.split("/").at(-1)!;
         const ip = ipKeyGenerator(req.ip ?? "unknown");
+        // Liveness must remain independent of the database. Limit probes at the edge.
+        if (path === "/api/health" && ["GET", "HEAD"].includes(req.method)) return next();
         if (prod) {
-            await sharedLimit("api", ip, 600, 60);
+            await sharedLimit("api", ip, 600, 60).catch(error => {
+                if (error instanceof AppError) throw error;
+                throw new AppError(503, "SERVICE_UNAVAILABLE", "Admission temporarily unavailable");
+            });
             if (path.startsWith("/api/webhooks/")) await sharedLimit("webhook", ip, 30, 60);
             if (req.method === "POST" && path.startsWith("/api/auth/")) {
                 await sharedLimit("auth", "all", 300, 900);

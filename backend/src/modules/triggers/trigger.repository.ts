@@ -1,3 +1,4 @@
+import { log } from "../../middleware/requestLogger.js";
 import { prisma } from "../../config/database.js";
 import { AppError } from "../../common/errors/AppError.js";
 import type { Automation, Prisma } from "../../generated/prisma/client.js";
@@ -113,7 +114,7 @@ export async function sweepSchedules(now = new Date(), stopping = () => false) {
             } catch (error) {
                 // Capacity rolls the transaction back. The next tick can admit it within the grace period.
                 if (!(error instanceof AppError && [404, 429].includes(error.statusCode)))
-                    console.error("Schedule admission failed");
+                    log("Schedule admission failed", {}, "error");
             }
         }
     } while (after && !stopping());
@@ -125,7 +126,7 @@ export function startScheduler() {
     let timer: NodeJS.Timeout;
     async function tick() {
         try { await sweepSchedules(new Date(), () => stopping); }
-        catch { console.error("Schedule scan unavailable"); }
+        catch { log("Schedule scan unavailable", {}, "error"); }
         if (!stopping) timer = setTimeout(() => { running = tick(); }, 10000);
     }
     let running = tick();

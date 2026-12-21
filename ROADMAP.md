@@ -76,9 +76,9 @@ Implements top-level JSON field selection, strict typed predicates for all six o
 
 **FR-01–03, 05, 08, 27–28, 33, 36 · NFR-05–06, 10, 13–15.** Verify reset expiry and single use, session races, ownership matrix, controlled HTTP denial, sanitized storage/logs, keyboard access and principal browser journeys. Test all applicable SRS §7 failure scenarios.
 
-### 16 — Performance, monitoring and operational readiness · basic logging and health only
+### 16 — Performance, monitoring and operational readiness · implemented, browser timing pending
 
-Instrument API, database, workers and queues after 15. Add correlation IDs, readiness, alerts and reproducible workloads. Measure uptime without unsupported guarantees.
+[Monitoring and measurements](docs/backend/06-operations.md) cover private readiness, structured correlation, metrics, alerts and repeatable benchmarks. At 50 concurrent users CRUD p95 was 213.32 ms. Four controlled 100-node workflows completed. Dashboard rendering and sustained availability remain unverified.
 
 **FR-21, 26–29 · NFR-01–04, 07, 09, 12, 15.** Publish conditions, results and failures against provisional targets of CRUD p95 ≤500 ms excluding external calls, dashboard ≤2 s, 50 concurrent users and 100-node controlled graphs. Exercise alerts and saturation limits, record deviations.
 

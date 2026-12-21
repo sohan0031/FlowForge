@@ -1,3 +1,4 @@
+import { log } from "./middleware/requestLogger.js";
 import { pruneSecurityRecords } from "./middleware/security.js";
 import { executionMode } from "./config/queue.js";
 import { Client } from "pg";
@@ -24,7 +25,7 @@ async function acquireExecutionLock() {
     const client = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
     executionLock = client;
     client.on("error", () => {
-        console.error("Direct execution database lock lost");
+        log("Direct execution database lock lost", {}, "error");
         process.exit(1);
     });
     await client.connect();
@@ -45,14 +46,12 @@ async function shutdown(
 
     isShuttingDown = true;
 
-    console.log(`\nReceived ${signal}`);
-    console.log("Shutting down FlowForge...");
+    log("shutdown", { status: signal });
+    log("Shutting down FlowForge...");
 
     const forceShutdown = setTimeout(() => {
 
-        console.error(
-            "Shutdown deadline exceeded. Forcing exit."
-        );
+        log("Shutdown deadline exceeded. Forcing exit.", {}, "error");
 
         process.exit(1);
 
@@ -77,23 +76,23 @@ async function shutdown(
 
         });
 
-        console.log("HTTP server closed.");
+        log("HTTP server closed.");
 
         // Release database connections.
         await prisma.$disconnect();
         await executionLock?.end();
 
-        console.log("Database connections closed.");
+        log("Database connections closed.");
 
         clearTimeout(forceShutdown);
 
-        console.log("FlowForge stopped successfully.");
+        log("FlowForge stopped successfully.");
 
         process.exitCode = 0;
 
     } catch {
 
-        console.error("Graceful shutdown failed.");
+        log("Graceful shutdown failed.", {}, "error");
 
         process.exitCode = 1;
 
@@ -121,7 +120,7 @@ async function start(): Promise<void> {
         // Verify that PostgreSQL can execute queries.
         await prisma.$queryRaw`SELECT 1`;
 
-        console.log("PostgreSQL connected successfully.");
+        log("PostgreSQL connected successfully.");
 
         const { reconcileInterruptedExecutions } = await import("./modules/executions/execution.run.js");
         if (executionMode() === "direct") {
@@ -129,7 +128,7 @@ async function start(): Promise<void> {
             await reconcileInterruptedExecutions();
         }
 
-        setInterval(() => void pruneSecurityRecords().catch(() => console.error("Security cleanup failed")), 3600000).unref();
+        setInterval(() => void pruneSecurityRecords().catch(() => log("Security cleanup failed", {}, "error")), 3600000).unref();
         // Start HTTP server.
         const listening = once(server, "listening");
 
@@ -137,14 +136,7 @@ async function start(): Promise<void> {
 
         await listening;
 
-        console.log("=================================");
-        console.log("FlowForge Backend Started");
-        console.log(`Environment: ${env.NODE_ENV}`);
-        console.log(`Server: http://${HOST}:${env.PORT}`);
-        console.log(
-            `Health: http://${HOST}:${env.PORT}/api/health`
-        );
-        console.log("=================================");
+        log("api_started", { port: env.PORT });
 
         // Register shutdown handlers.
         process.on("SIGINT", () => {
@@ -155,21 +147,15 @@ async function start(): Promise<void> {
             void shutdown("SIGTERM");
         });
 
-    } catch (error) {
+    } catch {
 
-        console.error("Failed to start FlowForge.");
-
-        if (error instanceof Error) {
-            console.error(`Error type: ${error.name}`);
-        }
+        log("Failed to start FlowForge.", {}, "error");
 
         try {
             await prisma.$disconnect();
             await executionLock?.end();
         } catch {
-            console.error(
-                "Failed to release database connections."
-            );
+            log("Failed to release database connections.", {}, "error");
         }
 
         process.exitCode = 1;

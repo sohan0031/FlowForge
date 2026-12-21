@@ -1,3 +1,4 @@
+import { log } from "../../middleware/requestLogger.js";
 import { Queue, Worker } from "bullmq";
 import type { workerConfig } from "../../config/queue.js";
 import { consumeExecution, publishPending, reconcileWorkerRuns, type ExecutionQueue } from "./execution.queue.js";
@@ -11,7 +12,7 @@ export function createPublisher(config: Config, prefix: string) {
             prefix, connection: { ...config.connection, maxRetriesPerRequest: 1, commandTimeout: 4000,
                 retryStrategy: () => null }
         });
-        queue.on("error", () => console.error("Redis publisher connection error"));
+        queue.on("error", () => log("Redis publisher connection error", {}, "error"));
         return queue;
     }
     let queue: ReturnType<typeof connect> | undefined;
@@ -32,8 +33,13 @@ export function createPublisher(config: Config, prefix: string) {
                 throw error;
             }
         },
+        async counts() {
+            queue ??= connect();
+            try { return await queue.getJobCounts("waiting", "active"); }
+            catch { await close(); throw new Error("Queue unavailable"); }
+        },
         close
-    } satisfies ExecutionQueue & { close(): Promise<void> };
+    } satisfies ExecutionQueue & { close(): Promise<void>; counts(): Promise<Record<string, number>> };
 }
 
 export function startWorker(config: Config, prefix = "flowforge", consume = consumeExecution) {
@@ -46,8 +52,11 @@ export function startWorker(config: Config, prefix = "flowforge", consume = cons
         prefix, concurrency: config.concurrency, connection: { ...config.connection, maxRetriesPerRequest: null },
         maxStalledCount: 0
     });
-    worker.on("error", () => console.error("Redis worker connection error"));
-    worker.on("failed", () => console.error("Execution delivery failed"));
+    worker.on("error", () => log("Redis worker connection error", {}, "error"));
+    let processed = 0, failures = 0;
+    worker.on("completed", () => { processed++; });
+    worker.on("failed", () => { failures++; log("Execution delivery failed", {}, "error"); });
+    const probe = createPublisher(config, prefix);
     let stopping = false;
     let timer: NodeJS.Timeout;
     let sweep: Promise<void>;
@@ -56,18 +65,25 @@ export function startWorker(config: Config, prefix = "flowforge", consume = cons
             await reconcileWorkerRuns();
             if (!stopping) await publishPending(publisher);
         } catch {
-            if (!stopping) console.error("Execution dispatch unavailable. Pending work retained.");
+            if (!stopping) log("Execution dispatch unavailable. Pending work retained.", {}, "error");
         } finally {
             if (!stopping) timer = setTimeout(() => { sweep = cycle(); }, 1500);
         }
     }
     sweep = cycle();
     return {
+        async sample() {
+            try {
+                const counts = await probe.counts();
+                return { processed, failures, waiting: counts.waiting ?? 0, active: counts.active ?? 0,
+                    online: worker.isRunning() && !worker.isPaused() };
+            } catch { return { processed, failures, online: false, waiting: 0, active: 0 }; }
+        },
         async close() {
             stopping = true;
             clearTimeout(timer);
             await Promise.all([worker.close(), sweep]);
-            await publisher.close();
+            await Promise.all([publisher.close(), probe.close()]);
         }
     };
 }

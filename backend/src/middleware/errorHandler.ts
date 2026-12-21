@@ -1,3 +1,4 @@
+import { log } from "./requestLogger.js";
 import type {
     Request,
     Response,
@@ -90,7 +91,7 @@ export function errorHandler(
 
     // Unexpected internal errors.
 
-    console.error("Unexpected application error");
+    log("Unexpected application error", {}, "error");
 
     res.status(500).json({
         success: false,

@@ -1,3 +1,4 @@
+import { operations } from "./operations.js";
 import { sessions, deliver, type Delivery } from "./modules/auth/session.routes.js";
 import { validSession } from "./modules/auth/session.repository.js";
 import { security } from "./middleware/security.js";
@@ -77,6 +78,7 @@ export function createProductionApp(direct = directExecutionService, mode = exec
 
     return createApp({
         security: security(),
+        operations: operations(mode === "queued"),
         ingress: ingressRouter(),
         triggers: triggerRouter(authenticate),
         auth: authRouter,

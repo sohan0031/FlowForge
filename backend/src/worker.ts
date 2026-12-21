@@ -1,3 +1,5 @@
+import { log } from "./middleware/requestLogger.js";
+import { monitorWorker } from "./operations.js";
 import { productionConfig } from "./middleware/security.js";
 import { startScheduler } from "./modules/triggers/trigger.repository.js";
 import { prisma } from "./config/database.js";
@@ -9,6 +11,7 @@ async function main() {
     const config = workerConfig();
     await prisma.$queryRaw`SELECT 1`;
     const worker = startWorker(config);
+    const stopMonitor = monitorWorker(worker, config.concurrency);
     const stopScheduler = startScheduler();
     let closing = false;
     async function shutdown() {
@@ -17,21 +20,22 @@ async function main() {
         const deadline = setTimeout(() => process.exit(1), 45_000);
         deadline.unref();
         try {
-            await Promise.all([stopScheduler(), worker.close()]);
+            await Promise.all([stopScheduler(), stopMonitor().catch(() => log("heartbeat_cleanup_failed", {}, "error"))]);
+            await worker.close();
             await prisma.$disconnect();
             clearTimeout(deadline);
         } catch {
-            console.error("Worker shutdown failed");
+            log("Worker shutdown failed", {}, "error");
             process.exitCode = 1;
         }
     }
     process.on("SIGINT", shutdown);
     process.on("SIGTERM", shutdown);
-    console.log("Execution worker started", { concurrency: config.concurrency });
+    log("Execution worker started", { concurrency: config.concurrency });
 }
 
 main().catch(async () => {
-    console.error("Worker startup failed. Check database and queue configuration.");
+    log("Worker startup failed. Check database and queue configuration.", {}, "error");
     await prisma.$disconnect();
     process.exitCode = 1;
 });

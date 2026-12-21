@@ -1,3 +1,4 @@
+import { log } from "../../middleware/requestLogger.js";
 import { z } from "zod";
 import { prisma } from "../../config/database.js";
 import { executableGraph, type HttpHandler } from "./execution.engine.js";
@@ -14,11 +15,12 @@ export interface ExecutionQueue {
 export async function publishPending(queue: ExecutionQueue) {
     const rows = await prisma.executionOutbox.findMany({
         where: { nextPublishAt: { lte: new Date() }, execution: { status: "PENDING" } },
-        include: { execution: { select: { generation: true } } },
+        include: { execution: { select: { generation: true, requestId: true } } },
         orderBy: [{ nextPublishAt: "asc" }, { executionId: "asc" }], take: 50
     });
     for (const row of rows) {
         await queue.publish(row.executionId, row.execution.generation);
+        log("job_published", { executionId: row.executionId, requestId: row.execution.requestId });
         const now = new Date();
         await prisma.executionOutbox.updateMany({
             where: { executionId: row.executionId, nextPublishAt: row.nextPublishAt },
@@ -45,6 +47,9 @@ export async function consumeExecution(executionId: string, http: HttpHandler = 
         try { graph = executableGraph(run.workflowSnapshot); }
         catch { await invalidSnapshot(run); return; }
         await runClaimedGraph(run, graph, http, controller.signal);
+    } catch (error) {
+        log("delivery_interrupted", { executionId: id, requestId: run.requestId, generation: run.generation }, "error");
+        throw error;
     } finally {
         // Persistence errors leave recovery to the fenced expiry sweep.
         clearInterval(heartbeat);
