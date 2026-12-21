@@ -1,0 +1,135 @@
+name: FlowForge CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: flowforge
+          POSTGRES_PASSWORD: ci-disposable-only
+          POSTGRES_DB: flowforge
+        ports: [5432/tcp]
+        options: >-
+          --health-cmd "pg_isready -U flowforge -d flowforge"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7.4-bookworm
+        ports: [6379/tcp]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      NODE_ENV: development
+      FLOWFORGE_TEST_DATA_DIRECTORY: /var/lib/postgresql/data
+      EXECUTION_MODE: direct
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Generate disposable signing key
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "JWT_SECRET=$key" >> "$GITHUB_ENV"
+      - name: Backend regression and migrations
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://flowforge:ci-disposable-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/flowforge
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}
+        run: |
+          npm ci
+          npm run db:validate
+          npm run db:deploy
+          npm run db:status
+          npm run typecheck
+          npx tsc -p test/tsconfig.json
+          npm test
+          npm run test:db
+          npm run test:queue
+          npm run build
+          npm audit --audit-level=high
+      - name: Frontend regression
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run test:typecheck
+          npm run test:ui:typecheck
+          npm run lint
+          npm test
+          npm run test:ui
+          npm run build
+          npm audit --audit-level=high
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROJECT_NAME: ff17-smoke-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - name: Create disposable stack and validate configuration
+        run: |
+          sh deploy/init-local.sh
+          docker compose --env-file .env.production config --quiet
+          docker compose --env-file .env.production build
+          docker compose --env-file .env.production up -d --wait --wait-timeout 180
+      - name: Verify full stack and populated restore over HTTPS
+        run: |
+          docker compose --env-file .env.production cp proxy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/caddy-root.crt"
+          NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/caddy-root.crt" node deploy/smoke.mjs --isolated
+      - name: Image vulnerability checks
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          docker compose --env-file .env.production config --images | sort -u > "$RUNNER_TEMP/flowforge-images"
+          status=0
+          while IFS= read -r image; do
+            docker save -o "$RUNNER_TEMP/flowforge-image.tar" "$image"
+            docker run --rm \
+              --mount "type=bind,source=$RUNNER_TEMP/flowforge-image.tar,target=/scan/image.tar,readonly" \
+              --mount "type=bind,source=$RUNNER_TEMP/trivy-cache,target=/cache" \
+              aquasec/trivy:0.69.3 --cache-dir /cache image --input /scan/image.tar \
+              --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed || status=1
+          done < "$RUNNER_TEMP/flowforge-images"
+          exit "$status"
+      - name: Remove only this disposable project
+        if: always()
+        run: |
+          if [ -f .env.production ]; then
+            docker compose --env-file .env.production -p "$COMPOSE_PROJECT_NAME" down --volumes --remove-orphans
+          fi
+
+  arm64-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v3
+      - name: Verify ARM64 builds without publication
+        run: |
+          docker buildx build --platform linux/arm64 --target runtime backend
+          docker buildx build --platform linux/arm64 --target migration backend
+          docker buildx build --platform linux/arm64 frontend
+          docker buildx build --platform linux/arm64 deploy/postgres-image

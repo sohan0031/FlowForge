@@ -1,6 +1,6 @@
 # Monitoring and performance
 
-Apply 20261225000000_operations to the database shared by API and workers. Use one Redis queue per database and synchronize clocks. Give the API an independent cryptographically random 32-byte hex OPS_TOKEN. Omission disables private probes. Restrict them at the proxy to monitoring hosts. Set the Authorization header to Bearer followed by a space and the token. Never put the credential in query strings, access logs or browser code.
+Apply 20261225000000_operations to the database shared by API and workers. Use one Redis queue per database and synchronize clocks. Give the API an independent cryptographically random 32-byte hex OPS_TOKEN. Omission disables private probes. In production, these endpoints accept only direct loopback connections and the proxy does not forward them. Run monitoring from inside the API container or on the API host. Set the Authorization header to Bearer followed by a space and the token. Never put the credential in query strings, access logs or browser code.
 
 ## Probe and response guide
 

@@ -56,6 +56,9 @@ export async function health(queued: boolean) {
 export function operations(queued: boolean) {
     const router = Router();
     router.use((req, _res, next) => {
+        if (process.env.NODE_ENV === "production" &&
+            !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? ""))
+            throw new AppError(404, "NOT_FOUND", "Resource not found");
         const token = process.env.OPS_TOKEN;
         const provided = req.get("authorization") ?? "";
         if (!token || new Set(token).size < 8 || !/^[a-f0-9]{64}$/i.test(token) || [process.env.JWT_SECRET, process.env.WEBHOOK_MASTER_KEY,

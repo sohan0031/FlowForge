@@ -11,6 +11,10 @@ export function productionConfig(source = process.env) {
         new Set(keys.map(k => k?.toLowerCase())).size !== keys.length ||
         !source.RESET_PROVIDER_KEY || source.RESET_PROVIDER_KEY.length < 24 ||
         keys.includes(source.RESET_PROVIDER_KEY)) throw invalid();
+    if (source.OPS_TOKEN && (!/^[a-f0-9]{64}$/i.test(source.OPS_TOKEN) ||
+        new Set(source.OPS_TOKEN).size < 8 ||
+        [...keys, source.RESET_PROVIDER_KEY].some(key => key?.toLowerCase() === source.OPS_TOKEN?.toLowerCase())))
+        throw invalid();
     for (const value of [source.APP_ORIGIN, source.RESET_PROVIDER_URL]) {
         const url = value && URL.parse(value);
         if (!url || url.protocol !== "https:" || url.username || url.password || url.search || url.hash ||

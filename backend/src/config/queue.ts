@@ -17,7 +17,7 @@ export function workerConfig(source = process.env) {
             host: url.hostname, port: Number(url.port || 6379), db: Number(url.pathname.slice(1)),
             username: decodeURIComponent(url.username) || undefined,
             password: decodeURIComponent(url.password) || undefined,
-            ...(url.protocol === "rediss:" ? { tls: {} } : {}),
+            ...(url.protocol === "rediss:" ? { tls: { servername: url.hostname } } : {}),
             connectTimeout: 3000
         }
     };

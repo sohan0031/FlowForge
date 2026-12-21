@@ -2,7 +2,7 @@
 
 2026-12-21 · branch main · V1.0 preparation
 
-Module 14 (9be6c07) synchronized with origin/main by fast-forward, confirmed zero divergence. Module 15 (c7b7c12) and Module 16 remain local for review.
+Reviewed Modules 15 (c7b7c12) and 16 (004aabf) synchronized with origin/main by fast-forward, confirmed zero divergence. Module 17A is local for review.
 
 ## Current capabilities
 
@@ -15,14 +15,15 @@ Module 14 (9be6c07) synchronized with origin/main by fast-forward, confirmed zer
 - [Module 14](docs/backend/05-automatic-triggers.md) adds authenticated owner controls, one-time webhook signing keys, durable event deduplication, worker schedule scans, IANA time zones and origin history. Apply migration 20261223000000_automatic_triggers before upgrading. Use a private independent WEBHOOK_MASTER_KEY for webhook ingress.
 - [Module 15](docs/authentication/02-session-security.md) adds session restoration, rotation and revocation, reset, production security and quotas. Both npm audits reported zero after dependency overrides.
 - [Module 16](docs/backend/06-operations.md) adds correlated logs, private probes, worker pulses and a repeatable benchmark. Set an independent OPS_TOKEN. With 50 concurrent clients CRUD p95 was 213.32 ms. All 400 nodes completed across four runs. Recent list API p95 was 118.96 ms. The two-second browser target is unverified.
+- [Module 17A](docs/backend/07-deployment.md) packages the application and TLS data services in isolated Compose networks. It adds a private exact-proxy setting, one-shot migration, service probes, CI and a future VM release script.
 
 ## Verification
 
-All 421 tests passed after Module 16. The separate Module 15 checkpoint passed 419.
+All 423 regression tests passed after fresh lockfile installations in a temporary source copy. Module 16 had 421.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend | npm test | 148 passed |
+| Backend | npm test | 150 passed |
 | Isolated database | npm run test:db | 29 existing + 10 direct execution passed |
 | Queue integration | npm run test:queue | 33 passed |
 | Frontend unit/API | npm test | 134 passed |
@@ -30,14 +31,16 @@ All 421 tests passed after Module 16. The separate Module 15 checkpoint passed 4
 | Backend | npm run db:deploy, db:validate, db:status, npm run build, npx tsc -p test/tsconfig.json | Passed |
 | Frontend | npm run test:typecheck, npm run test:ui:typecheck, npm run lint, npm run build | Passed |
 
-Seven migrations applied on the verified disposable PostgreSQL 19 cluster (56472) with dedicated Redis 7.0.15 (56473). Session races, reset expiry and single use, shared limits and keyboard recovery passed. No external email, live HTTP or interactive browser checks. Frontend build warned about a dependency directive.
+Seven migrations applied on the verified disposable PostgreSQL 19 cluster (56482) with dedicated Redis 7.0.15 (56483). Session races, reset expiry and single use, shared limits, keyboard recovery and proxy configuration passed. One initial webhook integration case failed; two subsequent full queue runs passed all 33 cases. Both npm audits reported zero vulnerabilities. The native temporary services were stopped. No external email, live HTTP or interactive browser checks. Frontend build warned about a dependency directive.
+
+Docker Desktop 29.10.2 and Compose 5.8.1, Linux AMD64: all production-mode images built successfully, PostgreSQL 17.12 and Redis 7.4.12 used private authenticated TLS, and Node 22.24.0 and Caddy 2.11.9-flowforge served the application. The complete smoke passed on the final images. All four disposable container projects and their synthetic volumes were removed after verification. Local Trivy 0.69.3 scans found zero fixable high or critical vulnerabilities after upgrading the runtime and rebuilding the two upstream Go components. Secret scans found zero high or critical findings in the API, migration, proxy and PostgreSQL images. The initial fixable findings were addressed without exclusions. GitHub workflow syntax passed actionlint. Both Go components cross-built successfully for ARM64. The full ARM64 image build could not execute target Linux binaries on this Docker Desktop host (exec format error). The CI ARM64 job configures QEMU. GitHub-hosted CI execution and external deployment remain pending.
 
 ## V0.8 acceptance
 
-SRS §§2 and 7 functional coverage includes queues, checkpoints, bounded retries, scoped idempotency, recovery and automatic trigger stories US-11–13. The automated feature checks passed. Browser and live HTTP checks remain with the owner. No external webhook provider was contacted. Formal release acceptance under §8 remains open pending clean-environment build reproducibility and verified deployment readiness. No deployment was performed.
+SRS §§2 and 7 functional coverage includes queues, checkpoints, bounded retries, scoped idempotency, recovery and automatic trigger stories US-11–13. Clean locked installs, real isolated regression infrastructure and Dockerized HTTPS smoke runs provide reproducibility evidence. The container smoke verifies queued, direct, webhook and scheduled execution, persistence across restart, graceful API and worker shutdown, and a restore of four runs and eight nodes with matching history digests. Browser journeys, browser timing, live HTTP and actual target deployment remain open. No external webhook or email provider was contacted. Formal release acceptance under §8 remains pending.
 
 ## Resume
 
 Read [AGENTS](AGENTS.md), [roadmap](ROADMAP.md), [SRS](FlowForge-SRS-v0.1.md), [engine design](docs/architecture/04-workflow-engine-design.md) and [API contracts](docs/architecture/05-api-contracts.md). Inspect Git status before editing.
 
-Keep Modules 15 and 16 local until reviewed. Module 17 awaits authorization. Pending checks include browser journeys and timing, the production proxy and reset provider, sustained availability and deployment readiness.
+Keep Module 17A local until reviewed. Module 17B awaits authorization and the outstanding CI, platform, security and release checks.

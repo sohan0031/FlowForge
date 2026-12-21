@@ -6,6 +6,7 @@ import healthRoutes from "./routes/health.routes.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { listenerConfig } from "./config/proxy.js";
 
 export interface ApiRouters {
     auth: Router;
@@ -29,7 +30,7 @@ export function createApp(
     app.use(requestLogger);
 
     if (routers?.security) {
-        if (process.env.NODE_ENV === "production") app.set("trust proxy", "loopback");
+        if (process.env.NODE_ENV === "production") app.set("trust proxy", listenerConfig().trusted);
         app.use(routers.security);
         app.use("/api/auth", express.json({ limit: "8kb", inflate: false }));
     }

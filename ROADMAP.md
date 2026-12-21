@@ -82,11 +82,15 @@ Implements top-level JSON field selection, strict typed predicates for all six o
 
 **FR-21, 26–29 · NFR-01–04, 07, 09, 12, 15.** Publish conditions, results and failures against provisional targets of CRUD p95 ≤500 ms excluding external calls, dashboard ≤2 s, 50 concurrent users and 100-node controlled graphs. Exercise alerts and saturation limits, record deviations.
 
-### 17 — Docker, CI/CD and deployment · pending
+### 17A — Docker, CI/CD preparation and deployment readiness · implemented locally
 
-Package verified builds, password resources and migrations. Configure HTTPS, SPA/API routing, private database and queue, secrets, CI gates, backups and rollback. Resolve listener binding and proxy trust. Hosting and deployment require authorization.
+The [deployment guide](docs/backend/07-deployment.md) covers TLS-enabled Compose, Caddy, private data networking, one-shot migration, worker and scheduler lifecycle, persistent storage, security scans, isolated CI and the VM release procedure. Local AMD64 integration and populated restoration are exercised. Review actual verification and remaining gates in the [handover](PROJECT_STATUS.md).
 
 **NFR-05–07, 09, 11–12, 14–15.** Rebuild cleanly, run isolated CI, test migration and restore, exercise staging readiness, rollback and authorized deployment smoke checks.
+
+### 17B — External deployment · pending authorization
+
+Review CI results and target platform compatibility, configure the authorized host and secrets, perform staging and rollback checks, then verify the real HTTPS environment and release acceptance.
 
 ### 18 — Final documentation and portfolio presentation · partial documentation
 

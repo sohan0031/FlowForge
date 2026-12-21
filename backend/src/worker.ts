@@ -5,11 +5,14 @@ import { startScheduler } from "./modules/triggers/trigger.repository.js";
 import { prisma } from "./config/database.js";
 import { workerConfig } from "./config/queue.js";
 import { startWorker } from "./modules/executions/bull.queue.js";
+import { writeFile } from "node:fs/promises";
+import { processId } from "./middleware/requestLogger.js";
 
 async function main() {
     if (process.env.NODE_ENV === "production") productionConfig();
     const config = workerConfig();
     await prisma.$queryRaw`SELECT 1`;
+    if (process.env.WORKER_HEALTH_FILE) await writeFile(process.env.WORKER_HEALTH_FILE, processId, { mode: 0o600 });
     const worker = startWorker(config);
     const stopMonitor = monitorWorker(worker, config.concurrency);
     const stopScheduler = startScheduler();

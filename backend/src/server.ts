@@ -9,7 +9,8 @@ import { once } from "node:events";
 import { env } from "./config/env.js";
 import { prisma } from "./config/database.js";
 
-const HOST = "127.0.0.1";
+import { listenerConfig } from "./config/proxy.js";
+const { host: HOST } = listenerConfig();
 
 const SHUTDOWN_TIMEOUT_MS = 10000;
 
