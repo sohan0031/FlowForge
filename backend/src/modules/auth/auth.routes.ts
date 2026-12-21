@@ -29,6 +29,7 @@ export interface AuthRouterDependencies {
     registrationLimiter: RequestHandler;
 
     loginLimiter: RequestHandler;
+    sessions?: ReturnType<typeof import("./session.routes.js").sessions>;
 
 }
 
@@ -47,7 +48,7 @@ export function createAuthRouter(
 
         dependencies.service,
 
-        dependencies.tokens
+        dependencies.tokens, dependencies.sessions?.login
 
     );
 
@@ -63,6 +64,8 @@ export function createAuthRouter(
 
     });
 
+
+    if (dependencies.sessions) router.use(dependencies.sessions.router);
 
     // PUBLIC REGISTRATION
 

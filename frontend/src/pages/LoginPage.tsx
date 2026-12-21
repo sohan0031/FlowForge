@@ -359,6 +359,7 @@ export default function LoginPage() {
             </form>
 
 
+            <Link className="auth-text-link" to="/recover">Forgot password?</Link>
             <footer className="auth-footer">
 
                 <span>Don't have an account?</span>

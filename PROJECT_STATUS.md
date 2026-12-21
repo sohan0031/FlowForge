@@ -14,21 +14,23 @@ After fetch, main was one commit ahead of origin/main with no incoming commits. 
 - [Module 13](docs/backend/04-durable-execution.md) adds renewable leases, generation checks, checkpoints, persistent attempts, bounded GET retries and an owner-only manual retry. An interrupted HTTP attempt blocks replay. PostgreSQL sessions use UTC after a local-time regression exposed incorrect backoff timing.
 - [Module 14](docs/backend/05-automatic-triggers.md) adds authenticated owner controls, one-time webhook signing keys, durable event deduplication, worker schedule scans, IANA time zones and origin history. Apply migration 20261223000000_automatic_triggers before upgrading. Use a private independent WEBHOOK_MASTER_KEY for webhook ingress.
 
+- [Module 15](docs/authentication/02-session-security.md) adds session restoration, rotation and revocation, reset, production security and quotas. Both npm audits reported zero after dependency overrides.
+
 ## Verification
 
-All 413 tests passed. Module 13 baseline was 399.
+All 419 tests passed. Module 14 baseline was 413.
 
 | Suite | Command | Result |
 |---|---|---|
 | Backend | npm test | 148 passed |
 | Isolated database | npm run test:db | 29 existing + 10 direct execution passed |
-| Queue integration | npm run test:queue | 28 passed |
-| Frontend unit/API | npm test | 132 passed |
-| Frontend UI | npm run test:ui | 66 passed |
+| Queue integration | npm run test:queue | 31 passed |
+| Frontend unit/API | npm test | 134 passed |
+| Frontend UI | npm run test:ui | 67 passed |
 | Backend | npm run db:deploy, db:validate, db:status, npm run build, npx tsc -p test/tsconfig.json | Passed |
 | Frontend | npm run test:typecheck, npm run test:ui:typecheck, npm run lint, npm run build | Passed |
 
-All five migrations applied on isolated PostgreSQL 19 (56462). Real Redis 7.0.15 (56463) and deterministic HTTP fixtures verified webhook execution, concurrent event and schedule deduplication, scheduler restart, DST, a pause racing admission, origin recovery and shared per-owner limits. Both temporary services stopped and the temporary password file was removed. The existing frontend dependency directive warning remains. See the [manual checks](docs/backend/05-automatic-triggers.md#verification).
+Six migrations applied on the verified disposable PostgreSQL 19 cluster (56472) with dedicated Redis 7.0.15 (56473). Session races, reset expiry and single use, shared limits and keyboard recovery passed. No external email, live HTTP or interactive browser checks. Frontend build warned about bundle size and a dependency directive.
 
 ## V0.8 acceptance
 
@@ -38,4 +40,4 @@ SRS §§2 and 7 functional coverage includes queues, checkpoints, bounded retrie
 
 Read [AGENTS](AGENTS.md), [roadmap](ROADMAP.md), [SRS](FlowForge-SRS-v0.1.md), [engine design](docs/architecture/04-workflow-engine-design.md) and [API contracts](docs/architecture/05-api-contracts.md). Inspect Git status before editing.
 
-Module 15 awaits review and authorization. No Module 15 changes were made.
+Module 16 follows the local Module 15 checkpoint. Keep both commits local.

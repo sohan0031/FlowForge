@@ -1,3 +1,4 @@
+import RecoveryPage from "./pages/RecoveryPage";
 import {
     Routes,
     Route,
@@ -67,6 +68,7 @@ export default function App() {
             <Route element={<PublicOnlyRoute />}>
 
                 <Route element={<AuthLayout />}>
+                    <Route path="/recover" element={<RecoveryPage />} />
 
                     <Route
     path="/login"

@@ -29,7 +29,7 @@ export type AuthenticatedRequestOptions =
 
 interface AuthStoreDependencies {
 
-    auth: Pick<AuthApi, "login">;
+    auth: Pick<AuthApi, "login"> & Partial<Pick<AuthApi, "refresh" | "logout">>;
 
     client: Pick<
         typeof apiClient,
@@ -154,8 +154,9 @@ export function createAuthStore(
 
     // Explicit user logout.
 
-    function logout(): void {
+    function dispose(): void {
 
+        refreshing = undefined;
         const attempt = pendingLogin;
 
         pendingLogin = null;
@@ -169,6 +170,63 @@ export function createAuthStore(
 
     // Check expiry when the application is resumed.
 
+    // Browser locks serialize cookie rotation across tabs. No token enters web storage.
+    function serialized<T>(operation: () => Promise<T>): Promise<T> {
+        return typeof navigator !== "undefined" && navigator.locks
+            ? navigator.locks.request("flowforge-session", operation) : operation();
+    }
+    let refreshing: Promise<void> | undefined;
+    function logout(): void {
+        dispose();
+        if (dependencies.auth.logout) {
+            void serialized(() => dependencies.auth.logout!()).catch(() => {
+                window.dispatchEvent(new Event("flowforge-logout-failed"));
+            });
+        }
+    }
+
+    function arm(current: ActiveSession) {
+        if (expiryTimer) clearTimeout(expiryTimer);
+        const remaining = current.session.expiresAt - now();
+        expiryTimer = setTimeout(() => {
+            if (active !== current) return;
+            if (dependencies.auth.refresh) void restore();
+            else clearActiveSession();
+        }, Math.max(0, remaining - (dependencies.auth.refresh ? Math.min(60000, remaining / 4) : 0)));
+    }
+
+    function restore(): Promise<void> {
+        if (refreshing) return refreshing;
+        const refresh = dependencies.auth.refresh;
+        if (!refresh || pendingLogin) return Promise.resolve();
+        const previous = active;
+        const attempt = new AbortController();
+        pendingLogin = attempt;
+        const startedAt = now();
+        const work = serialized(() => refresh(attempt.signal)).then(response => {
+            if (pendingLogin !== attempt || active !== previous) return;
+            if (previous && previous.session.user.id !== response.user.id) {
+                clearActiveSession();
+                return;
+            }
+            const session = { accessToken: response.accessToken, user: response.user,
+                expiresAt: startedAt + response.expiresIn * 1000 };
+            if (session.expiresAt <= now()) { clearActiveSession(); return; }
+            const current = previous ?? { session, controller: new AbortController() };
+            current.session = session;
+            active = current;
+            arm(current);
+            publish(session);
+        }).catch(() => {
+            if (pendingLogin === attempt) clearActiveSession();
+        }).finally(() => {
+            if (pendingLogin === attempt) pendingLogin = null;
+            if (refreshing === work) refreshing = undefined;
+        });
+        refreshing = work;
+        return work;
+    }
+
     function checkExpiry(): void {
 
         if (
@@ -176,7 +234,8 @@ export function createAuthStore(
             now() >= active.session.expiresAt
         ) {
 
-            clearActiveSession();
+            if (dependencies.auth.refresh) void restore();
+            else clearActiveSession();
 
         }
 
@@ -212,10 +271,7 @@ export function createAuthStore(
             signal.throwIfAborted();
 
             const response =
-                await dependencies.auth.login(
-                    credentials,
-                    signal
-                );
+                await serialized(() => dependencies.auth.login(credentials, signal));
 
             signal.throwIfAborted();
 
@@ -266,25 +322,7 @@ export function createAuthStore(
 
             active = current;
 
-            expiryTimer = setTimeout(
-
-                () => {
-
-                    if (active === current) {
-
-                        clearActiveSession();
-
-                    }
-
-                },
-
-                Math.max(
-                    0,
-                    expiresAt - now()
-                )
-
-            );
-
+            arm(current);
             publish(session);
 
             return session.user;
@@ -314,6 +352,7 @@ export function createAuthStore(
 
     ): Promise<T> {
 
+        if (active && now() >= active.session.expiresAt && dependencies.auth.refresh) await restore();
         const current = active;
 
         if (!current) {
@@ -347,6 +386,7 @@ export function createAuthStore(
 
             : current.controller.signal;
 
+        const sentToken = current.session.accessToken;
         let result: T;
 
         try {
@@ -377,7 +417,7 @@ export function createAuthStore(
             if (
                 error instanceof ApiError &&
                 error.status === 401 &&
-                active === current
+                active === current && current.session.accessToken === sentToken
             ) {
 
                 clearActiveSession();
@@ -487,6 +527,7 @@ export function createAuthStore(
 
     return {
 
+        dispose, restore,
         subscribe,
 
         getSnapshot,

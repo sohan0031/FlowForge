@@ -70,9 +70,9 @@ Implements top-level JSON field selection, strict typed predicates for all six o
 
 ## V1.0 — Production-oriented portfolio release
 
-### 15 — Security hardening and comprehensive testing · partial
+### 15 — Security hardening and comprehensive testing · implemented, browser acceptance pending
 
-Extend current auth and tests across Modules 9–14. Implement planned session restoration, rotation/revocation and later-priority secure password recovery. Confirm isolated DB fixtures, quotas, redaction, deletion/retention and outbound restrictions. Protect credentials before any credential-bearing integration.
+[Session hardening](docs/authentication/02-session-security.md) adds rotating grants, revocation, reset delivery, production controls, quotas and regression coverage. Browser, proxy and provider verification remain open.
 
 **FR-01–03, 05, 08, 27–28, 33, 36 · NFR-05–06, 10, 13–15.** Verify reset expiry and single use, session races, ownership matrix, controlled HTTP denial, sanitized storage/logs, keyboard access and principal browser journeys. Test all applicable SRS §7 failure scenarios.
 

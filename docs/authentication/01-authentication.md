@@ -167,27 +167,6 @@ Database-backed authentication tests create uniquely
 identified fixtures and attempt targeted cleanup after
 the test suite completes.
 
-## Current Limitations and Deployment Considerations
+## Module 15
 
-Frontend registration, login, protected routes, and
-logout are implemented.
-
-The access token is currently stored in memory.
-Refreshing the page clears the session and requires
-the user to sign in again.
-
-### Module 15 Security Hardening
-
-Before public deployment, implement and verify:
-
-- Secure HttpOnly refresh-token cookies.
-- Automatic session restoration.
-- Refresh-token rotation and revocation.
-- Appropriate cookie, CSRF, and HTTPS protections.
-- Session expiration and secure logout.
-- Deployment-aware authentication rate limiting.
-- Reverse-proxy configuration.
-- Secure production secret management.
-
-These session-restoration features are planned and
-are not part of the current implementation.
+See [session security, password recovery and manual acceptance](02-session-security.md) for current production requirements.

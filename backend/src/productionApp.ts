@@ -1,3 +1,6 @@
+import { sessions, deliver, type Delivery } from "./modules/auth/session.routes.js";
+import { validSession } from "./modules/auth/session.repository.js";
+import { security } from "./middleware/security.js";
 import { ingressRouter, triggerRouter } from "./modules/triggers/trigger.routes.js";
 import { executionMode } from "./config/queue.js";
 import { directExecutionService } from "./modules/executions/execution.run.js";
@@ -35,13 +38,13 @@ import { executionService } from
 import { createExecutionRouter } from
     "./modules/executions/execution.routes.js";
 
-export function createProductionApp(direct = directExecutionService, mode = executionMode()): Express {
+export function createProductionApp(direct = directExecutionService, mode = executionMode(), send: Delivery = deliver): Express {
 
     // Validate authentication configuration.
     const authConfig = readAuthConfig();
 
     // Shared JWT service.
-    const tokens = new TokenService(authConfig);
+    const tokens = new TokenService(authConfig, validSession);
 
     // Real authentication middleware.
     const authenticate = createAuthenticate(tokens);
@@ -52,6 +55,7 @@ export function createProductionApp(direct = directExecutionService, mode = exec
     // Authentication API.
     const authRouter = createAuthRouter({
         service: authService,
+        sessions: sessions(tokens, send),
         tokens,
         authenticate,
         ...rateLimiters
@@ -72,6 +76,7 @@ export function createProductionApp(direct = directExecutionService, mode = exec
     );
 
     return createApp({
+        security: security(),
         ingress: ingressRouter(),
         triggers: triggerRouter(authenticate),
         auth: authRouter,

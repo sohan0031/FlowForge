@@ -13,6 +13,7 @@ export interface ApiRouters {
     executions: Router;
     triggers?: Router;
     ingress?: Router;
+    security?: express.RequestHandler;
 }
 
 export function createApp(
@@ -26,12 +27,18 @@ export function createApp(
     // Request logging.
     app.use(requestLogger);
 
+    if (routers?.security) {
+        if (process.env.NODE_ENV === "production") app.set("trust proxy", "loopback");
+        app.use(routers.security);
+        app.use("/api/auth", express.json({ limit: "8kb", inflate: false }));
+    }
+
     // Webhooks authenticate the original bytes before any JSON parsing.
     if (routers?.ingress) app.use("/api/webhooks", routers.ingress);
 
     // JSON request parsing.
     app.use(express.json({
-        limit: "1mb"
+        limit: "1mb", inflate: false
     }));
 
     // Public health endpoint.

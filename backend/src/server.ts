@@ -1,3 +1,4 @@
+import { pruneSecurityRecords } from "./middleware/security.js";
 import { executionMode } from "./config/queue.js";
 import { Client } from "pg";
 import { createServer } from "node:http";
@@ -11,7 +12,8 @@ const HOST = "127.0.0.1";
 
 const SHUTDOWN_TIMEOUT_MS = 10000;
 
-const server = createServer();
+const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, maxHeaderSize: 16384 });
+server.maxRequestsPerSocket = 500;
 
 let isShuttingDown = false;
 let executionLock: Client | undefined;
@@ -127,6 +129,7 @@ async function start(): Promise<void> {
             await reconcileInterruptedExecutions();
         }
 
+        setInterval(() => void pruneSecurityRecords().catch(() => console.error("Security cleanup failed")), 3600000).unref();
         // Start HTTP server.
         const listening = once(server, "listening");
 

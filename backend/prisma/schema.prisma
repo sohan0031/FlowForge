@@ -55,6 +55,8 @@ model User {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   workflows Workflow[]
+  sessions RefreshGrant[]
+  reset PasswordReset?
 
   @@map("users")
 }
@@ -187,4 +189,33 @@ model ExecutionAttempt {
 
   @@index([executionId, nodeId])
   @@map("execution_attempts")
+}
+
+model RefreshGrant {
+  digest String @id
+  family String @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires DateTime @db.Timestamptz(3)
+  used Boolean @default(false)
+  @@index([family])
+  @@index([userId])
+  @@index([expires])
+  @@map("refresh_grants")
+}
+
+model PasswordReset {
+  userId String @id @map("user_id") @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  digest String @unique
+  expires DateTime @db.Timestamptz(3)
+  @@map("password_resets")
+}
+
+model RequestWindow {
+  key String @id
+  hits Int
+  expires DateTime @db.Timestamptz(3)
+  @@index([expires])
+  @@map("request_windows")
 }

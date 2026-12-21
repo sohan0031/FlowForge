@@ -15,7 +15,7 @@ export function requestLogger(
 
     const start = performance.now();
 
-    const path = req.path;
+    const path = req.path.split("/").slice(0, 5).map(part => /^(api|auth|register|login|me|health|workflows|executions|nodes|execute|retry|webhooks|triggers|refresh|logout|reset-password|forgot-password|validate)?$/.test(part) ? part : "[id]").join("/");
 
     res.on("finish", () => {
 

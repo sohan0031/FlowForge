@@ -27,7 +27,10 @@ export function productPayload(value: unknown): Json {
     for (const key of ["id", "title", "description", "category", "price", "discountPercentage",
         "rating", "stock", "brand", "sku", "weight", "availabilityStatus"]) {
         const item = product[key];
-        if (typeof item === "string" && !item.includes("\u0000") && !/[\uD800-\uDFFF]/u.test(item)) result[key] = item;
+        if (typeof item === "string" && !item.includes("\u0000") && !/[\uD800-\uDFFF]/u.test(item)) {
+            result[key] = /(?:bearer\s+|(?:password|token|secret|api[_-]?key)\s*[:=]|-----BEGIN [^-]*PRIVATE KEY|eyJ[\w-]+\.[\w-]+\.)/i.test(item)
+                ? "[REDACTED]" : item;
+        }
         else if (typeof item === "number" && Number.isFinite(item)) result[key] = item;
         else if (typeof item === "boolean" || item === null) result[key] = item;
     }

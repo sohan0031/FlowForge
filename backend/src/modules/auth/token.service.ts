@@ -55,14 +55,15 @@ function invalidToken(): AppError {
 export class TokenService {
 
     constructor(
-        private readonly config: AuthConfig
+        private readonly config: AuthConfig,
+        private readonly checkSession?: (user: string, family: string) => Promise<boolean>
     ) {}
 
 
     // ISSUE ACCESS TOKEN
 
     async issueAccessToken(
-        userId: string
+        userId: string, family?: string
     ): Promise<AccessTokenResult> {
 
         const subject =
@@ -76,6 +77,7 @@ export class TokenService {
             this.config.accessTokenTtlSeconds;
 
         const accessToken = await new SignJWT({
+            ...(family ? { sid: family } : {}),
             token_use: TOKEN_PURPOSE
         })
             .setProtectedHeader({
@@ -195,6 +197,10 @@ export class TokenService {
 
             }
 
+            if (this.checkSession && (payload.sid !== undefined || process.env.NODE_ENV === "production")) {
+                const family = resourceIdSchema.safeParse(payload.sid);
+                if (!family.success || !await this.checkSession(subject.data, family.data)) throw invalidToken();
+            }
             return subject.data;
 
         } catch (error) {

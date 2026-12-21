@@ -714,3 +714,92 @@ test("Direct and automatic requests share the per-owner outstanding execution li
         await finishInterrupted((await accepted.json()).data.executionId);
     } finally { await close(); }
 });
+
+test("Session rotation, CSRF, reuse detection, logout and one-use password recovery", async () => {
+    const mailbox: string[] = [];
+    const server = createServer(createProductionApp(undefined, "direct", async (_email, token) => { mailbox.push(token); }));
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base = "http://127.0.0.1:" + address.port + "/api/auth/";
+    const email = randomUUID() + "@example.test";
+    const password = randomBytes(24).toString("hex") + "K9!";
+    const post = (path: string, body: object, cookie = "", client = "web", origin = "http://localhost:5173") =>
+        fetch(base + path, { method: "POST", body: JSON.stringify(body), headers: {
+            "Content-Type": "application/json", Cookie: cookie, Origin: origin, "X-FlowForge-Client": client
+        } });
+    const readCookie = (response: Response) => response.headers.get("set-cookie")!.split(";")[0]!;
+    const me = (token: string) => fetch(base + "me", { headers: { Authorization: "Bearer " + token } });
+    try {
+        const registration = await post("register", { name: "Session Fixture", email, password });
+        assert.equal(registration.status, 201);
+        const userId = (await registration.json()).data.id;
+        owners.push(userId);
+        const login = await post("login", { email, password });
+        assert.match(login.headers.get("set-cookie")!, /HttpOnly.*SameSite=Strict/i);
+        const first = readCookie(login);
+        const access = (await login.json()).data.accessToken;
+        assert.equal((await me(access)).status, 200);
+        assert.equal((await post("refresh", {}, first, "")).status, 403);
+        assert.equal((await post("refresh", {}, first, "web", "https://foreign.invalid")).status, 403);
+        const rotated = await post("refresh", {}, first);
+        assert.equal(rotated.status, 200);
+        const second = readCookie(rotated);
+        assert.notEqual(first, second);
+        assert.equal((await post("refresh", {}, first)).status, 401);
+        assert.equal((await post("refresh", {}, second)).status, 401);
+        assert.equal((await me(access)).status, 401);
+        const next = await post("login", { email, password });
+        const token = (await next.json()).data.accessToken;
+        assert.equal((await post("logout", {}, readCookie(next))).status, 204);
+        assert.equal((await me(token)).status, 401);
+        const race = readCookie(await post("login", { email, password }));
+        const results = await Promise.all([post("refresh", {}, race), post("refresh", {}, race)]);
+        assert.deepEqual(results.map(r => r.status).sort(), [200, 401]);
+        assert.equal((await post("refresh", {}, readCookie(results.find(r => r.ok)!))).status, 401);
+        const last = await post("login", { email, password });
+        const unknown = await post("forgot-password", { email: randomUUID() + "@example.test" });
+        const known = await post("forgot-password", { email });
+        assert.equal(known.status, 202);
+        assert.equal(await known.text(), await unknown.text());
+        await until(async () => mailbox.length === 1);
+        const replacement = randomBytes(24).toString("hex") + "Z8!";
+        const reset = (code: string) => post("reset-password", { token: code, password: replacement });
+        await prisma.passwordReset.update({ where: { userId }, data: { expires: new Date(0) } });
+        assert.equal((await reset(mailbox[0]!)).status, 400);
+        await post("forgot-password", { email });
+        await until(async () => mailbox.length === 2);
+        const saved = await prisma.passwordReset.findUniqueOrThrow({ where: { userId } });
+        assert.notEqual(saved.digest, mailbox[1]);
+        const changed = await Promise.all([reset(mailbox[1]!), reset(mailbox[1]!)]);
+        assert.deepEqual(changed.map(r => r.status).sort(), [204, 400]);
+        assert.equal((await post("refresh", {}, readCookie(last))).status, 401);
+        assert.equal((await me((await last.json()).data.accessToken)).status, 401);
+        assert.equal((await post("login", { email, password })).status, 401);
+        assert.equal((await post("login", { email, password: replacement })).status, 200);
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+test("Shared rate admission is atomic under concurrency and does not store identifiers", async () => {
+    const { sharedLimit } = await import("../src/middleware/security.js");
+    const identity = randomUUID();
+    const results = await Promise.allSettled(Array.from({ length: 6 }, () => sharedLimit("test", identity, 3, 60)));
+    assert.equal(results.filter(r => r.status === "fulfilled").length, 3);
+    assert.ok(results.every(r => r.status === "fulfilled" || r.reason.statusCode === 429));
+    assert.equal(await prisma.requestWindow.count({ where: { key: { contains: identity } } }), 0);
+});
+
+test("Production security rejects insecure configuration and response projection removes credential strings", async () => {
+    const { productionConfig } = await import("../src/middleware/security.js");
+    const source = { JWT_SECRET: randomBytes(32).toString("hex"), WEBHOOK_MASTER_KEY: randomBytes(32).toString("hex"),
+        RESET_PROVIDER_KEY: randomUUID(), APP_ORIGIN: "https://flow.example.test", RESET_PROVIDER_URL: "https://example.test/send",
+        REDIS_URL: "redis://127.0.0.1", DATABASE_URL: "postgresql://fixture:example@localhost/test" };
+    productionConfig(source);
+    for (const changes of [{ WEBHOOK_MASTER_KEY: source.JWT_SECRET }, { APP_ORIGIN: "http://localhost" },
+        { RESET_PROVIDER_KEY: "" }, { REDIS_URL: "redis://public.example" }]) {
+        assert.throws(() => productionConfig({ ...source, ...changes }));
+    }
+    const { productPayload } = await import("../src/modules/executions/execution.http.js");
+    assert.deepEqual(productPayload({ id: 1, title: "Bearer example", apiKey: "omit" }), { id: 1, title: "[REDACTED]" });
+});

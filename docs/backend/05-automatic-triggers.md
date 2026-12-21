@@ -54,7 +54,7 @@ fetch("http://127.0.0.1:5000/api/webhooks/" + process.env.FF_WORKFLOW_ID, {
 }).then(response => console.log(response.status));
 ```
 
-Expect 202 with executionId, workflowId and PENDING. A durable scoped digest rejects a repeated accepted event with 409, including after rotation or workflow edits. Deduplication lasts for the execution record lifetime. Failed admission does not consume the ID. Invalid authentication returns 401, invalid JSON 400, oversized content 413, unsupported content 415, ineligible workflow 422 and capacity or rate limits 429. Rate limiting allows 30 attempts per minute per IP per API process, including invalid requests. It resets on restart. Keep ingress on loopback for local development. No provider or public tunnel is required.
+Expect 202 with executionId, workflowId and PENDING. A durable scoped digest rejects a repeated accepted event with 409, including after rotation or workflow edits. Deduplication lasts for the execution record lifetime. Failed admission does not consume the ID. Invalid authentication returns 401, invalid JSON 400, oversized content 413, unsupported content 415, ineligible workflow 422 and capacity or rate limits 429. Rate limiting allows 30 attempts per minute per IP per API process, including invalid requests. Production also enforces this limit across processes through PostgreSQL. Keep ingress on loopback for local development. No provider or public tunnel is required.
 
 ## Schedule semantics
 

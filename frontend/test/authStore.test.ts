@@ -839,3 +839,33 @@ test(
 
     }
 );
+test("Restoration coalesces calls and ignores a late result after logout", async () => {
+    const pending = deferred<LoginResponse>();
+    let calls = 0;
+    const store = createAuthStore({
+        auth: { login: async () => LOGIN_A, refresh: async () => { calls++; return pending.promise; } },
+        client: { requestData: async () => { throw new Error(); }, requestNoContent: async () => {} }
+    });
+    const a = store.restore();
+    const b = store.restore();
+    store.logout();
+    pending.resolve(LOGIN_A);
+    await Promise.all([a, b]);
+    assert.equal(calls, 1);
+    assert.equal(store.getSnapshot().isAuthenticated, false);
+});
+
+test("Restoration keeps tokens private and never swaps an active account", async () => {
+    let response = LOGIN_A;
+    const store = createAuthStore({
+        auth: { login: async () => LOGIN_A, refresh: async () => response },
+        client: { requestData: async () => { throw new Error(); }, requestNoContent: async () => {} }
+    });
+    await store.restore();
+    assert.equal(store.getSnapshot().user?.id, USER_A.id);
+    assert.equal(JSON.stringify(store.getSnapshot()).includes(LOGIN_A.accessToken), false);
+    response = LOGIN_B;
+    await store.restore();
+    assert.equal(store.getSnapshot().isAuthenticated, false);
+    store.dispose();
+});

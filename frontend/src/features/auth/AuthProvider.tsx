@@ -34,6 +34,8 @@ export default function AuthProvider({
     );
 
 
+    const [ready, setReady] = useState(false);
+    const [failed, setFailed] = useState(false);
     const snapshot = useSyncExternalStore(
 
         store.subscribe,
@@ -47,6 +49,13 @@ export default function AuthProvider({
 
     useEffect(() => {
 
+        let mounted = true;
+        const warn = () => setFailed(true);
+        window.addEventListener("flowforge-logout-failed", warn);
+        void Promise.resolve().then(async () => {
+            if (mounted) await store.restore();
+            if (mounted) setReady(true);
+        });
         const handleVisibilityChange = () => {
 
             if (document.visibilityState === "visible") {
@@ -99,7 +108,9 @@ export default function AuthProvider({
 
             );
 
-            store.logout();
+            mounted = false;
+            window.removeEventListener("flowforge-logout-failed", warn);
+            store.dispose();
 
         };
 
@@ -131,7 +142,8 @@ export default function AuthProvider({
 
         <AuthContext.Provider value={value}>
 
-            {children}
+            {failed && <p role="alert">Server logout unconfirmed. Reconnect and sign out again before leaving this device.</p>}
+            {ready ? children : <p role="status">Checking session…</p>}
 
         </AuthContext.Provider>
 

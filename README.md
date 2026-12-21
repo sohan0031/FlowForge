@@ -6,7 +6,7 @@ FlowForge is a full-stack workflow automation platform being developed around a 
 
 ## Current Status
 
-Modules 1–14 include an authenticated [React Flow editor](docs/frontend/04-visual-editor.md)
+Modules 1–15 include an authenticated [React Flow editor](docs/frontend/04-visual-editor.md)
 with versioned graph saves, server readiness validation and navigation protection.
 Direct and [queued execution](docs/backend/03-background-execution.md) support manual trigger, restricted product GET, field selection, typed conditional branching and output.
 See [verified webhooks and scheduled execution](docs/backend/05-automatic-triggers.md), [retries and recovery](docs/backend/04-durable-execution.md), the [handover](PROJECT_STATUS.md) and [roadmap](ROADMAP.md).
@@ -194,16 +194,16 @@ GET /api/health
 
 ## Automated Testing
 
-Module 14 verification with isolated PostgreSQL and Redis
+Module 15 verification with isolated PostgreSQL and Redis
 
 | Suite | Test cases |
 |---|---:|
 | Backend | 148 |
 | PostgreSQL integration | 39 |
-| Queue integration | 28 |
-| Frontend | 132 |
-| React component tests | 66 |
-| Total | 413 |
+| Queue integration | 31 |
+| Frontend | 134 |
+| React component tests | 67 |
+| Total | 419 |
 
 ### Backend Verification
 
@@ -263,17 +263,14 @@ npm run build
 - [x] Module 12 - Background Workers and Job Queues
 - [x] Module 13 - Durable Execution and Failure Recovery
 - [x] Module 14 - Webhooks and Scheduled Workflows
-- [ ] Module 15 - Security Hardening and Automated Testing
+- [x] Module 15 - Security Hardening and Automated Testing
 - [ ] Module 16 - Performance and Monitoring
 - [ ] Module 17 - Docker, CI/CD and Cloud Deployment
 - [ ] Module 18 - Final Documentation and Interview Preparation
 
 ## Known Limitations
 
-- Authentication currently uses in-memory access tokens.
-  Refreshing the browser requires signing in again.
-- Secure session restoration and refresh tokens are planned
-  for Module 15.
+- [Session restoration and recovery](docs/authentication/02-session-security.md) require same-origin access and a configured reset delivery adapter.
 - Automatic triggers require a running worker. Interrupted external requests require manual investigation.
 - Direct execution supports a single API process per database.
 - The application is not yet publicly deployed.

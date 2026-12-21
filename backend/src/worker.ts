@@ -1,9 +1,11 @@
+import { productionConfig } from "./middleware/security.js";
 import { startScheduler } from "./modules/triggers/trigger.repository.js";
 import { prisma } from "./config/database.js";
 import { workerConfig } from "./config/queue.js";
 import { startWorker } from "./modules/executions/bull.queue.js";
 
 async function main() {
+    if (process.env.NODE_ENV === "production") productionConfig();
     const config = workerConfig();
     await prisma.$queryRaw`SELECT 1`;
     const worker = startWorker(config);

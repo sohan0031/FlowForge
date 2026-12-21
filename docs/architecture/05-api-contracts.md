@@ -46,7 +46,7 @@ Use stable error codes and sanitized messages. HTTP 204 has no body. The existin
 | GET | `/api/executions/:id` | Yes | 200 |
 | GET | `/api/executions/:id/nodes` | Yes | 200 |
 
-Register accepts name, email and password and returns public user data. Login accepts email and password and returns a signed access token and public user data. Password hashing, token expiry, secure storage and session management are finalized in Module 7.
+See [refresh, logout and recovery](../authentication/02-session-security.md). Register accepts name, email and password and returns public user data. Login accepts email and password and returns a signed access token and public user data. Password hashing, token expiry, secure storage and session management are finalized in Module 7.
 
 ## Workflow contracts
 
@@ -155,7 +155,7 @@ POST /api/executions/:id/retry accepts no body or an empty object. Missing, fore
 | 500 | Unexpected internal failure |
 | 503 | Required service temporarily unavailable |
 
-See [trigger actions, webhook signature format and schedule policy](../backend/05-automatic-triggers.md). Execution summaries and details include origin (MANUAL, WEBHOOK or SCHEDULED) and scheduledAt (UTC ISO string for scheduled runs, otherwise null). Only webhook issuance and rotation return a signing key. Cancellation and session refresh remain deferred.
+See [trigger actions, webhook signature format and schedule policy](../backend/05-automatic-triggers.md). Execution summaries and details include origin (MANUAL, WEBHOOK or SCHEDULED) and scheduledAt (UTC ISO string for scheduled runs, otherwise null). Only webhook issuance and rotation return a signing key. See [session and recovery endpoints](../authentication/02-session-security.md). Cancellation remains deferred.
 
 
 ## Implemented Workflow Concurrency Contract

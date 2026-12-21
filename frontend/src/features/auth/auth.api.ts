@@ -195,6 +195,9 @@ export function createAuthApi(
 
     return {
 
+        refresh: (signal: AbortSignal) => client.requestData("/api/auth/refresh", decodeLoginResponse,
+            { method: "POST", signal }),
+        logout: () => apiClient.requestNoContent("/api/auth/logout", { method: "POST" }),
         register,
         login,
         getCurrentUser

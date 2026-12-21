@@ -260,10 +260,12 @@ export function createApiClient(
             ])
             : timeout;
 
+        const session = /^\/api\/auth\/(login|refresh|logout|reset-password)$/.test(path);
         const headers = new Headers({
             Accept: "application/json"
         });
 
+        if (session) headers.set("X-FlowForge-Client", "web");
         if (options.token !== undefined) {
 
             headers.set(
@@ -300,7 +302,7 @@ export function createApiClient(
 
                 cache: "no-store",
 
-                credentials: "omit",
+                credentials: session ? "same-origin" : "omit",
 
                 redirect: "error"
 

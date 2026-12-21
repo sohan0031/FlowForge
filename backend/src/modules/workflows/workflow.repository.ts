@@ -1,3 +1,4 @@
+import { AppError } from "../../common/errors/AppError.js";
 import { prisma } from "../../config/database.js";
 
 import type {
@@ -134,6 +135,14 @@ export class WorkflowRepository {
         data: SaveWorkflowData
     ): Promise<WorkflowDetail> {
 
+        if (this.db === prisma) {
+            return prisma.$transaction(async tx => {
+                await tx.$queryRaw`SELECT id FROM users WHERE id = ${ownerId}::uuid FOR UPDATE`;
+                if (await tx.workflow.count({ where: { ownerId, deletedAt: null } }) >= 100)
+                    throw new AppError(429, "WORKFLOW_LIMIT", "Archive a workflow before creating another");
+                return tx.workflow.create({ data: { ...data, ownerId }, select: workflowDetailSelect });
+            });
+        }
         return this.db.workflow.create({
 
             data: {

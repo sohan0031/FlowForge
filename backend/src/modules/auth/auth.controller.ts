@@ -39,7 +39,8 @@ export class AuthController {
             AuthControllerService,
 
         private readonly tokens:
-            AccessTokenIssuer
+            AccessTokenIssuer,
+        private readonly begin?: ReturnType<typeof import("./session.routes.js").sessions>["login"]
 
     ) {}
 
@@ -73,7 +74,7 @@ export class AuthController {
             const user =
                 await this.service.login(req.body);
 
-            const token =
+            const token = this.begin ? await this.begin(user, res) :
                 await this.tokens.issueAccessToken(
                     user.id
                 );
