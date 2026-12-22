@@ -4,6 +4,14 @@
 
 Reviewed Modules 15 (c7b7c12) and 16 (004aabf) synchronized with origin/main by fast-forward, confirmed zero divergence. Module 17A and CI corrections synchronized through 3869d95. UI-1 (ae5fbdd) was owner-approved and synchronized before this session. UI-2 is local for review.
 
+## CI security follow-up after UI-2
+
+The UI-1 run at ae5fbdd failed the backend audit and image gates. The [dependency maintenance notes](docs/backend/07-deployment.md#dependency-security-follow-up) cover the Prisma-scoped mysql2 correction, remaining BullMQ advisory and reviewed action pins. Neither UI implementation changed.
+
+Clean npm installs passed in an isolated source copy. Backend audit changed from two high and two moderate entries to two moderate entries. Plain audit still exits 1. The high gate passes and frontend audit is clean. All 439 tests passed (150 backend, 39 database, 33 queue, 134 frontend unit/API, 83 UI). Prisma generation, validation, seven existing migrations, schema status, TypeScript checks, frontend lint and both builds passed. An early validation attempt ran before npm finished installing Prisma. The complete rerun used fresh disposable PostgreSQL 17 and Redis 7.4 containers with temporary storage. Both stopped after testing.
+
+Compose configuration and actionlint passed. Local AMD64 API, worker and migration rebuilds each contained one mysql2 3.25.0 and passed the workflow Trivy gate. The five existing manual services remained healthy. New hosted runs, native ARM64, full-stack smoke and restore remain unverified for this commit. Both UI-2 and this correction await review before push.
+
 ## UI-2 · workflow management and visual editor
 
 Inspected all four approved references read-only, using 02-Visual-Editor as the primary guide. Redesigned workflow cards, creation, metadata, details, editor and trigger settings. The editor uses a compact rail, floating controls, measured opt-in layout, contextual inspection, SVG edges and a responsive minimap. List summaries omit graph data, so details provide previews and counts without per-card requests. No backend, schema, package or deployment changes.

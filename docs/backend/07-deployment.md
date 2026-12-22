@@ -64,6 +64,14 @@ Public repository visibility was checked using the GitHub API. Standard native L
 
 Check `docker compose --env-file .env.production ps -a` and service logs. Verify origin, exact proxy address and Caddy certificate trust for 403/HTTPS failures. For a failed migration or data health check verify certificate expiry, DNS SAN, permissions, password and volume identity. For queue readiness examine worker status and Redis TLS connectivity, disk capacity, worker leases and outbox age. A container marked unhealthy is a signal for investigation; Compose restart policies respond to process exits. Never flush Redis or delete a database volume to clear failures.
 
+## Dependency security follow-up
+
+Prisma 7.10.1 pins mysql2 3.24.4. The [mysql2 advisory](https://github.com/advisories/GHSA-f763-mv98-7rv9) concerns MySQL escaping with NO_BACKSLASH_ESCAPES. FlowForge uses PostgreSQL, but the package is installed in the runtime and migration images. The override applies only to Prisma 7.10.1 and pins 3.25.0. Recheck the upstream pin on every Prisma update and remove the override once a supported release includes a patched dependency. Verify with npm ci, npm ls mysql2 and the existing image scans.
+
+BullMQ 5.81.6 pins cron-parser 4.9.0 and calls parseExpression in its repeat and job scheduler implementations. The [cron-parser advisory](https://github.com/advisories/GHSA-r9w7-75q6-r884) requires 5.10.1 or newer. No patched 4.x or compatible BullMQ 5 release was available at review. The two moderate npm entries cover this dependency and its parent. FlowForge validates a restricted 40-character schedule, calculates occurrences itself and publishes individual execution jobs. Keep untrusted cron strings out of BullMQ repeat options. Review a supported BullMQ upgrade with a patched parser separately, including Redis compatibility, outstanding jobs, scheduling, retries and worker rollout.
+
+Checkout v7.0.1 and setup-node v7.2.0 are pinned to official release commits. These actions execute on Node 24 internally. Application builds and CI tests still target Node 22.24.0. Keep both native matrices and security thresholds when updating the pins.
+
 ## Disposable container smoke
 
 Use a unique project matching ff17-smoke-*, a fresh environment and empty volumes. The harness creates synthetic accounts, runs, webhook and schedule settings, then restarts services, verifies direct mode and restores populated history into a new database. Export the Caddy root as described above, set NODE_EXTRA_CA_CERTS to its path, set COMPOSE_PROJECT_NAME to the isolated project, then run `node deploy/smoke.mjs --isolated`. The harness stops writers before restore; it leaves the synthetic stack stopped for inspection. Only remove that particular disposable project's volumes after confirming its identity.
