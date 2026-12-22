@@ -9,6 +9,7 @@ import AuthProvider from
 
 import "./index.css";
 import "./design.css";
+import "./flows.css";
 
 function syncVisibility() {
     document.documentElement.classList.toggle("motion-paused", document.hidden);

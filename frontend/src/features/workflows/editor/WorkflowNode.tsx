@@ -1,3 +1,4 @@
+import { sameValue } from "./editor.equal";
 import { memo } from "react";
 
 import {
@@ -7,29 +8,14 @@ import {
 
 import type { NodeProps } from "@xyflow/react";
 
-import {
-    Zap,
-    Globe,
-    Braces,
-    GitBranch,
-    Terminal
-} from "lucide-react";
-
+import NodeIcon from "./NodeIcon";
+import { nodeSummary } from "./layout";
 import {
     NODE_LABELS,
     UNASSIGNED_BRANCH_HANDLE
 } from "./editor.model.ts";
 
 import type { EditorNode } from "./editor.model.ts";
-
-
-const NODE_ICONS = {
-    trigger: Zap,
-    http: Globe,
-    transform: Braces,
-    condition: GitBranch,
-    output: Terminal
-};
 
 
 type WorkflowNodeProps = Pick<
@@ -46,7 +32,7 @@ function WorkflowNode({
 
     const node = data.workflowNode;
 
-    const Icon = NODE_ICONS[node.type];
+
 
     return (
 
@@ -71,29 +57,14 @@ function WorkflowNode({
 
             <div className="ff-node-heading">
 
-                <div className="ff-node-icon">
-
-                    <Icon
-                        size={21}
-                        aria-hidden="true"
-                    />
-
-                </div>
-
-                <div className="ff-node-text">
-
-                    <strong title={node.label}>
-                        {node.label}
-                    </strong>
-
-                    <span>
-                        {NODE_LABELS[node.type]}
-                    </span>
-
-                </div>
-
+                <NodeIcon type={node.type} />
+                <span>{NODE_LABELS[node.type]}</span>
+                {data.invalid && <b>Check node</b>}
             </div>
-
+            <strong title={node.label}>{node.label}</strong>
+            <p>{node.type === "http" && node.config.method && node.config.url
+                ? <><span className="ff-method">{node.config.method}</span>{nodeSummary(node).replace(/^GET /,"")}</>
+                : nodeSummary(node)}</p>
 
             {node.type === "condition" ? (
 
@@ -162,4 +133,9 @@ function WorkflowNode({
 }
 
 
-export default memo(WorkflowNode);
+// Movement is owned by React Flow's wrapper. The card only depends on visible content.
+export default memo(WorkflowNode, (a,b) =>
+    a.selected === b.selected && a.isConnectable === b.isConnectable &&
+    a.data.invalid === b.data.invalid && a.data.workflowNode.type === b.data.workflowNode.type &&
+    a.data.workflowNode.label === b.data.workflowNode.label &&
+    sameValue(a.data.workflowNode.config,b.data.workflowNode.config));

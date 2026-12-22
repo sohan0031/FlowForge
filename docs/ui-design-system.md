@@ -9,3 +9,9 @@ Start with `frontend/src/design.css`, loaded after the existing page styles. Use
 - **Data** — key private views by account, cancel stale requests, validate responses and avoid cache reuse across sessions. A missing metric differs from zero. GraphPreview layers actual edges, summarizes cycles or dense drafts and never invokes handlers.
 
 Manual review should include a new account, populated and pending-only history, long names, keyboard navigation, a dirty editor, authentication recovery, reduced motion and narrow screens.
+
+## UI-2 workflow surfaces
+
+Use `flows.css` for the library, metadata fields and shared run and trigger actions. Keep graph styles in the lazy editor bundle. The compact rail defaults to collapsed only on the editor route. The editor uses the available dynamic viewport with a fixed-height action row, independently scrolling inspector and bounded feedback. Container queries adapt the floating controls to the width remaining after navigation and inspection.
+
+Use NodeIcon and the five node accent classes on the canvas and inspector. Keep branch text and focus outlines visible independently of color. Animate inner cards and SVG strokes without moving React Flow wrappers. Suppress particles above 40 edges and honor shared hidden-page and reduced-motion rules. The minimap yields to keyboard controls on small canvases. Keep destructive actions in native confirmation dialogs.

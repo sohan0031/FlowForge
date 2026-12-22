@@ -712,6 +712,9 @@ test("Validation handles HTTP success with issues and hides stale results after 
     }));
     await click("Validate workflow");
     expect(await screen.findByText(/Missing connection/)).toBeTruthy();
+    await click("Locate Start");
+    screen.getByRole("complementary", {name:"Node configuration"});
+    await click("Close inspector");
     await click("Add Output");
     expect(screen.queryByText(/Missing connection/)).toBeNull();
     await click("Save and validate");
@@ -861,4 +864,35 @@ test("Runs a READY five-type graph and accepts a terminal result with skipped br
     await userEvent.click(control);
     expect(await screen.findByRole("link", { name: "View execution" })).toHaveProperty("href", expect.stringContaining("/executions/" + id));
     expect(mocks.requestData.mock.calls[1][0]).toBe("/api/workflows/" + workflow.id + "/execute");
+});
+
+test("Minimize keeps unapplied fields and closing requires a decision", async () => {
+    await openDraft();
+    await click("Add Output");
+    await click("Test select second node");
+    await userEvent.type(screen.getByLabelText("Output message"), "Keep");
+    await click("Minimize inspector");
+    expect(screen.queryByLabelText("Output message")).toBeNull();
+    await click("Open inspector");
+    expect(screen.getByDisplayValue("Keep")).toBeTruthy();
+    await click("Close inspector");
+    await click("Cancel");
+    expect(screen.getByDisplayValue("Keep")).toBeTruthy();
+    await click("Close inspector");
+    await click("Apply and continue");
+    expect(screen.queryByLabelText("Output message")).toBeNull();
+    await click("Save workflow");
+    expect(mocks.requestData.mock.calls[1][2].body.definition.nodes[1].config.message).toBe("Keep");
+});
+
+test("The secondary toolbar supports keyboard disclosure and Escape", async () => {
+    await openDraft();
+    const more = button("More workflow actions");
+    more.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("link",{name:"Execution history"}).getAttribute("href")).toContain(workflow.id);
+    await userEvent.keyboard("{Escape}");
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(more);
 });

@@ -29,7 +29,6 @@ import LoginPage from "./pages/LoginPage";
 
 import CreateWorkflowPage from "./pages/CreateWorkflowPage";
 
-import WorkflowDetailsPage from "./pages/WorkflowDetailsPage";
 
 import ExecutionHistoryPage from "./pages/ExecutionHistoryPage";
 
@@ -40,6 +39,7 @@ import { lazy, Suspense } from "react";
 
 const AuthLayout = lazy(() => import("./layouts/AuthLayout"));
 const RecoveryPage = lazy(() => import("./pages/RecoveryPage"));
+const WorkflowDetailsPage = lazy(() => import("./pages/WorkflowDetailsPage"));
 const WorkflowEditorPage = lazy(
     () => import("./pages/WorkflowEditorPage")
 );
@@ -98,7 +98,7 @@ export default function App() {
 
 <Route
     path="/workflows/:workflowId"
-    element={<WorkflowDetailsPage />}
+    element={<Suspense fallback={<div className="skeleton" role="status">Loading workflow…</div>}><WorkflowDetailsPage /></Suspense>}
 />
 
 <Route

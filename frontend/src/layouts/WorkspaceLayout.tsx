@@ -14,7 +14,11 @@ const navigation = [
 export default function WorkspaceLayout() {
     const confirmLogout = useRef<(() => void) | null>(null);
     const { user, logout } = useAuth();
-    const [compact, setCompact] = useState(false);
+    const editor = useLocation().pathname.endsWith("/editor");
+    const [rail, setRail] = useState(false);
+    const [expandedEditor, expandEditor] = useState(false);
+    const compact = editor ? !expandedEditor : rail;
+    const setCompact = (value: boolean) => editor ? expandEditor(!value) : setRail(value);
     const [mobileView, setMobileView] = useState(() => window.matchMedia?.("(max-width: 768px)").matches ?? false);
     const drawer = useRef<HTMLDialogElement>(null);
     const location = useLocation();

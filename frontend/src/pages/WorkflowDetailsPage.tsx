@@ -1,3 +1,6 @@
+import { GraphPreview } from "../components/FlowArt";
+import RunWorkflowButton from "../features/workflows/editor/RunWorkflowButton";
+import TriggerManager from "../features/workflows/editor/TriggerManager";
     import {
     useEffect,
     useRef,
@@ -588,7 +591,7 @@ function WorkflowDetailsContent({
 
     return (
 
-        <div className="workspace-page">
+        <div className="workspace-page flows flows-detail">
 
             <Link
                 to="/workflows"
@@ -608,7 +611,7 @@ function WorkflowDetailsContent({
             {state.status === "loading" && (
 
                 <div
-                    className="recent-workflow-state"
+                    className="recent-workflow-state skeleton"
                     role="status"
                 >
 
@@ -696,7 +699,17 @@ function WorkflowDetailsContent({
 
                     </header>
 
+                    <section className="panel feature">
+                        <div><h2>Workflow structure</h2>
+                            <p>{state.workflow.description || "No description"}</p>
+                            <p>Version {state.workflow.version}</p>
+                            <time dateTime={state.workflow.createdAt}>Created {dateFormatter.format(new Date(state.workflow.createdAt))}</time>
+                        </div>
+                        <GraphPreview definition={state.workflow.definition} />
+                    </section>
                     <div className="workflow-editor-entry">
+                        <RunWorkflowButton workflow={state.workflow} disabled={false} />
+                        <TriggerManager id={state.workflow.id} ready={state.workflow.status === "READY"} />
 
     <Link
         to={`/workflows/${state.workflow.id}/editor`}

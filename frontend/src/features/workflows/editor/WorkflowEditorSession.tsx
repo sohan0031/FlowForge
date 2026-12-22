@@ -2,12 +2,12 @@ import TriggerManager from "./TriggerManager";
 import RunWorkflowButton from "./RunWorkflowButton";
 import GraphControls from "./GraphControls";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { useBlocker, useOutletContext } from "react-router";
+import { Link, useBlocker, useOutletContext } from "react-router";
 import type { RefObject } from "react";
 import { useAuth } from "../../auth/auth.context.ts";
 import { useWorkflowPersistence } from "./useWorkflowPersistence.ts";
 import EditorDialog from "./EditorDialog";
-import { Trash2 } from "lucide-react";
+import { Trash2, Save, Cloud, CircleCheck, History, Ellipsis } from "lucide-react";
 import type { SelectionChange } from "@xyflow/react";
 
 import type { WorkflowDetail } from "../workflow.types.ts";
@@ -82,13 +82,13 @@ function nextNodePosition(
     for (let i = 0; i < 500; i++) {
 
         const position = {
-            x: 80 + (i % 4) * 300,
-            y: 80 + Math.floor(i / 4) * 180
+            x: 80 + (i % 4) * 340,
+            y: 80 + Math.floor(i / 4) * 222
         };
 
         const occupied = definition.nodes.some(node =>
-            Math.abs(node.position.x - position.x) < 270 &&
-            Math.abs(node.position.y - position.y) < 160
+            Math.abs(node.position.x - position.x) < 288 &&
+            Math.abs(node.position.y - position.y) < 198
         );
 
         if (!occupied) return position;
@@ -270,6 +270,8 @@ export default function WorkflowEditorSession({
         error: null
     });
 
+    const [more, setMore] = useState(false);
+    const [locate, setLocate] = useState<{id:string}>();
     const [pending, setPending] = useState<NodeConfigForm | null>(null);
     const [intent, setIntent] = useState<Action | "save" | "validate" | "reload" | null>(null);
     const [signOut, setSignOut] = useState(false);
@@ -340,6 +342,7 @@ export default function WorkflowEditorSession({
 
 
     function request(action: Action | "save" | "validate") {
+        setMore(false);
         if (pending) {
             setIntent(action);
         } else if (typeof action === "string") {
@@ -421,42 +424,47 @@ export default function WorkflowEditorSession({
 
         <>
 
-            <header className="workspace-page-header">
-
-                <div>
-
-                    <h1>{saved.name}</h1>
-
-                    <p>
-                        {state.definition.nodes.length} nodes
-
-                        {" · "}
-
-                        {state.definition.edges.length} connections · Saved v{saved.version} · {saved.status}
-                    </p>
-
+            <header className="ff-head">
+                <div className="ff-title">
+                    <h1 title={saved.name}>{saved.name}</h1>
+                    <span className={"pill " + saved.status} title="Last saved status">{saved.status === "READY" ? "Ready" : "Draft"}</span>
+                    <div className="ff-edit-status" role="status">
+                        <Cloud size={16} />
+                        <span>{busy ? busy + "..." : dirty ? "Unsaved changes" : "Saved"}</span>
+                        <span className="ff-version">v{saved.version}</span>
+                        <span className="sr">Saved v{saved.version} · {saved.status}</span>
+                    </div>
                 </div>
-
-                <span className="ff-edit-status" role="status">
-
-                    {busy ? busy + "…" : dirty ? "Unsaved changes" : "Saved"}
-                </span>
+                <div className="ff-secondary" onKeyDown={event => {
+                    if (event.key === "Escape" && !event.currentTarget.querySelector("dialog[open]")) {
+                        setMore(false);
+                        event.currentTarget.querySelector("button")?.focus();
+                    }
+                }}>
+                    <button className="icon-action" aria-label="More workflow actions" aria-expanded={more}
+                        aria-controls="workflow-actions" onClick={() => setMore(!more)}><Ellipsis /></button>
+                    <div id="workflow-actions" className={more ? "shown" : ""}>
+                        <TriggerManager key={saved.id} id={saved.id} ready={saved.status === "READY" && !dirty && !busy && !conflict} />
+                        <Link className="ff-history" to={"/executions?workflowId="+saved.id}>
+                            <History size={20} /><span>Execution history</span>
+                        </Link>
+                    </div>
+                </div>
+                <button aria-label="Save workflow" title="Save workflow" disabled={!dirty || !!busy || conflict} onClick={() => request("save")}>
+                    <Save size={18} /><span>Save</span>
+                </button>
+                <button className="ff-validate" title={dirty ? "Save and validate" : "Validate workflow"}
+                    aria-label={dirty ? "Save and validate" : "Validate workflow"}
+                    disabled={!!busy || conflict} onClick={() => request("validate")}>
+                    <CircleCheck size={20} /><span>{dirty ? "Save and validate" : "Validate"}</span>
+                </button>
+                <RunWorkflowButton history={false} workflow={saved} disabled={dirty || !!busy || conflict} />
             </header>
-
-            <div className="ff-actions">
-                <button disabled={!dirty || !!busy || conflict} onClick={() => request("save")}>
-                    Save workflow
-                </button>
-                <button disabled={!!busy || conflict} onClick={() => request("validate")}>
-                    {dirty ? "Save and validate" : "Validate workflow"}
-                </button>
-            </div>
+            <div className="ff-notices">
             {dirty && expiresAt && (
                 <p className="ff-local-note">Save before your session expires at{" "}
                     {new Date(expiresAt).toLocaleTimeString()}. Signing out clears local edits.</p>
             )}
-            <TriggerManager key={saved.id} id={saved.id} ready={saved.status === "READY" && !dirty && !busy && !conflict} />
-            <RunWorkflowButton workflow={saved} disabled={dirty || !!busy || conflict} />
             {error && <p className="auth-alert" role="alert">{error}</p>}
             {conflict && (
                 <div className="ff-actions" role="alert">
@@ -477,11 +485,16 @@ export default function WorkflowEditorSession({
                         const id = issue.nodeId ?? (index && saved.definition.nodes[Number(index)]?.id);
                         const node = saved.definition.nodes.find(item => item.id === id);
                         return <li key={i}>{node && node.label + " (" + node.id + ") · "}
-                            {issue.path && issue.path + " · "}{issue.message}</li>;
+                            {issue.path && issue.path + " · "}{issue.message}
+                            {node && <button onClick={() => {
+                                request({type:"focus", selection:{nodeIds:[node.id],edgeIds:[]}});
+                                setLocate({id:node.id});
+                            }}>Locate {node.label}</button>}</li>;
                     })}</ul>}
                 </section>
             )}
 
+            </div>
             {leaving ? (
                 <EditorDialog title={pending ? "Leave with unapplied node changes?" : "Leave the editor?"}
                     cancel={cancel}>
@@ -507,18 +520,23 @@ export default function WorkflowEditorSession({
                 </EditorDialog>
             )}
 
-            <div ref={controlsRef} inert={busy === "Reloading"}>
+            <div className={"ff-stage" + (selectedNode ? " inspecting" : "")} ref={controlsRef} inert={busy === "Reloading"}>
                 <NodePalette
                     definition={state.definition}
                     onAdd={handleAdd}
                 />
 
 
+                <div className="ff-tools ff-dock">
                 <GraphControls
                     definition={state.definition}
                     selection={state.selection}
                     selectedNode={selectedNode}
-                    onSelect={selection => request({ type: "focus", selection })}
+                    onSelect={selection => {
+                        request({ type: "focus", selection });
+                        const id = selection.nodeIds[0];
+                        if (id && !pending) setLocate({id});
+                    }}
                     onConnect={handleConnect}
                 />
                 <div className="ff-editor-toolbar">
@@ -529,7 +547,7 @@ export default function WorkflowEditorSession({
 
                     <button
                         type="button"
-                        className="workflow-secondary-button ff-delete-selection"
+                        title="Delete selected" className="ff-delete-selection"
                         disabled={selectedCount === 0}
                         onClick={() => handleRemove(
                             state.selection.nodeIds,
@@ -539,13 +557,14 @@ export default function WorkflowEditorSession({
 
                         <Trash2 size={17} aria-hidden="true" />
 
-                        Delete selected
+                        <span className="sr">Delete selected</span>
 
                     </button>
 
                 </div>
 
 
+                </div>
                 {state.error && (
 
                     <div className="auth-alert" role="alert">
@@ -559,6 +578,12 @@ export default function WorkflowEditorSession({
                     <WorkflowCanvas
                         key={generation}
                         definition={state.definition}
+                        locate={locate}
+                        invalid={validation?.errors.flatMap(issue => {
+                            const index = issue.path?.match(/^nodes[.](\d+)/)?.[1];
+                            const id = issue.nodeId ?? (index && saved.definition.nodes[Number(index)]?.id);
+                            return id ? [id] : [];
+                        })}
                         onDropNode={handleAdd}
                         onMoveNodes={handleMove}
                         selection={state.selection}
@@ -571,6 +596,7 @@ export default function WorkflowEditorSession({
                         <NodeConfigPanel
                             key={selectedNode.id}
                             node={selectedNode}
+                            close={() => request({type:"focus", selection:{nodeIds:[],edgeIds:[]}})}
                             draft={{ value: pending, change: value => {
                                 setPending(value);
                                 if (state.error) dispatch({ type: "error", message: null });

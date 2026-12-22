@@ -2,7 +2,15 @@
 
 2026-12-21 · branch main · V1.0 preparation
 
-Reviewed Modules 15 (c7b7c12) and 16 (004aabf) synchronized with origin/main by fast-forward, confirmed zero divergence. Module 17A and CI corrections synchronized through 3869d95. UI-1 is local for review.
+Reviewed Modules 15 (c7b7c12) and 16 (004aabf) synchronized with origin/main by fast-forward, confirmed zero divergence. Module 17A and CI corrections synchronized through 3869d95. UI-1 (ae5fbdd) was owner-approved and synchronized before this session. UI-2 is local for review.
+
+## UI-2 · workflow management and visual editor
+
+Inspected all four approved references read-only, using 02-Visual-Editor as the primary guide. Redesigned workflow cards, creation, metadata, details, editor and trigger settings. The editor uses a compact rail, floating controls, measured opt-in layout, contextual inspection, SVG edges and a responsive minimap. List summaries omit graph data, so details provide previews and counts without per-card requests. No backend, schema, package or deployment changes.
+
+Passed 134 frontend unit/API tests and 83 UI tests across 13 files, both test TypeScript checks, lint and production build. A new pagination fixture initially recreated a mock client function on render. Matching the stable provider resolved the extra request with the original call-count assertion intact. Lazy details loading reduced the initial JS chunk from 510.93 to 484.70 kB. Vite retains a dependency directive warning. Compose configuration was checked without starting services.
+
+[Owner browser checklist](docs/frontend/03-testing.md#ui-2-owner-verification-checklist) remains open. Rendered layout, touch behavior, real browser performance, live HTTP and a container rebuild were not verified for UI-2. Full regression including queues remains scheduled for UI-3. See [design conventions](docs/ui-design-system.md) and the [editor guide](docs/frontend/04-visual-editor.md).
 
 ## UI-1 · dashboard, authentication and shared shell
 
@@ -10,7 +18,7 @@ All four approved external PNGs were inspected read-only. Dashboard and authenti
 
 UI-1 checks passed 134 frontend unit/API, 74 UI, 150 backend and 39 database integration tests (397 total). Seven existing migrations applied to a fresh loopback PostgreSQL 19 cluster on port 58741, verified by data directory and stopped after testing. The dashboard integration covers cross-account isolation, archived history and totals beyond recent rows. The first new UI hook returned a pending mock as cleanup. Correcting the hook fixed the timeout without changing assertions. Frontend lint, application and test TypeScript checks, both builds and Compose configuration passed. Vite still warns about a dependency directive.
 
-Owner review remains for visual fidelity, responsive layouts, keyboard navigation, reduced motion, authentication, saved graphs and empty/pending history. Docker Desktop was offline for UI-1. No existing services or data changed. Queue tests were outside this focused pass. Run the full regression at UI-3.
+The owner subsequently reviewed and approved UI-1. Docker Desktop was offline for UI-1. No existing services or data changed. Queue tests were outside this focused pass. Run the full regression at UI-3.
 
 ## Current capabilities
 

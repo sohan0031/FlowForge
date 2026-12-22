@@ -257,7 +257,7 @@ export default function CreateWorkflowPage() {
 
     return (
 
-        <div className="workspace-page">
+        <div className="workspace-page flows flows-create">
 
             <Link
 

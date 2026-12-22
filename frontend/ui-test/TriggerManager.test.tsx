@@ -80,3 +80,18 @@ test("Next occurrence refreshes after the due time without losing edits and stop
         expect(requestData).toHaveBeenCalledTimes(3);
     } finally { vi.useRealTimers(); }
 });
+
+test("Revocation requires confirmation and cancellation sends no mutation", async () => {
+    requestData.mockReset().mockImplementationOnce(async (_,decode)=>decode({...initial,webhookEnabled:true}));
+    render(<TriggerManager id="workflow" ready />);
+    fireEvent.click(screen.getByRole("button",{name:"Automatic triggers"}));
+    await screen.findByText("Copy endpoint");
+    fireEvent.click(screen.getByText("Disable and revoke key"));
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(requestData).toHaveBeenCalledTimes(1);
+    requestData.mockImplementationOnce(async (_,decode)=>decode({...initial,version:1}));
+    fireEvent.click(screen.getByText("Disable and revoke key"));
+    fireEvent.click(screen.getByText("Confirm"));
+    await screen.findByText("Enable webhook");
+    expect(requestData.mock.calls[1][2].body).toEqual({action:"revoke",version:0});
+});

@@ -3,8 +3,7 @@ import {
     Globe,
     Braces,
     GitBranch,
-    Terminal,
-    Plus
+    ArrowRight
 } from "lucide-react";
 
 import { WORKFLOW_LIMITS } from "../workflow.definition.ts";
@@ -23,7 +22,7 @@ const items = [
     { type: "http", icon: Globe },
     { type: "transform", icon: Braces },
     { type: "condition", icon: GitBranch },
-    { type: "output", icon: Terminal }
+    { type: "output", icon: ArrowRight }
 ] as const;
 
 
@@ -52,7 +51,8 @@ export default function NodePalette({
             aria-label="Node palette"
         >
 
-            <div className="ff-palette-heading">
+            {full && <span role="status">Node limit reached</span>}
+            <div className="ff-palette-heading sr">
 
                 <h2>Add node</h2>
 
@@ -71,6 +71,7 @@ export default function NodePalette({
                         key={type}
                         type="button"
                         className={`ff-palette-button ff-node--${type}`}
+                        title={full ? "Node limit reached" : type === "trigger" && hasTrigger ? "Only one manual trigger is allowed" : NODE_LABELS[type]}
                         aria-label={`Add ${NODE_LABELS[type]}`}
                         disabled={
                             full ||
@@ -84,11 +85,11 @@ export default function NodePalette({
                         onClick={() => onAdd(type)}
                     >
 
-                        <Icon size={19} aria-hidden="true" />
+                        <Icon size={24} aria-hidden="true" />
 
                         <span>{NODE_LABELS[type]}</span>
 
-                        <Plus size={15} aria-hidden="true" />
+
 
                     </button>
 

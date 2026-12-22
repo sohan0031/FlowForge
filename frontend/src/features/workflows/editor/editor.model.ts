@@ -30,6 +30,7 @@ export const NODE_LABELS = {
 
 export type EditorNode = Node<{
     workflowNode: DraftWorkflowNode;
+    invalid?: boolean;
 }, "workflow">;
 
 

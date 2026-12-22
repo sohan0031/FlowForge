@@ -1,3 +1,5 @@
+import { Zap } from "lucide-react";
+import EditorDialog from "./EditorDialog";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useAuth } from "../../auth/auth.context.ts";
@@ -22,17 +24,31 @@ function valid(expression: string, zone: string) {
 type Props = { id: string; ready: boolean };
 export default function TriggerManager(props: Props) {
     const [open, setOpen] = useState(false);
+    const ref = useRef<HTMLDialogElement>(null);
+    function close() {
+        ref.current?.close();
+        setOpen(false);
+    }
     return <section className="ff-triggers">
-        <div className="ff-actions"><button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-            Automatic triggers
+        <div className="ff-actions"><button type="button" aria-expanded={open} aria-label="Automatic triggers" title="Automatic triggers" onClick={() => {
+            if (open) close();
+            else { ref.current?.showModal(); setOpen(true); }
+        }}>
+            <Zap size={20} /><span>Automatic triggers</span>
         </button></div>
-        {open && <Panel {...props} />}
+        <dialog className="ff-dialog ff-settings" aria-label="Automatic triggers" ref={ref} onCancel={close}>
+            <header><h2>Trigger settings</h2><button className="outline-action" onClick={close}>Close</button></header>
+            {open && <Panel {...props} />}
+        </dialog>
     </section>;
 }
 
 function Panel({ id, ready }: Props) {
     const { requestData } = useAuth();
     const [data, setData] = useState<z.infer<typeof settings>>();
+    const [confirm, setConfirm] = useState<"rotate" | "revoke" | "remove" | null>(null);
+    const [copy, setCopy] = useState("");
+    const endpoint = window.location.origin + "/api/webhooks/" + id;
     const [secret, setSecret] = useState("");
     const [expression, setExpression] = useState("0 9 * * 1-5");
     const [zone, setZone] = useState("UTC");
@@ -110,6 +126,11 @@ function Panel({ id, ready }: Props) {
     }
 
     return <div className="ff-result">
+        {confirm && <EditorDialog title={confirm === "remove" ? "Remove this schedule?" :
+            confirm === "rotate" ? "Rotate signing key? The previous key will stop working." : "Disable webhook and revoke its key?"}
+            cancel={() => setConfirm(null)}>
+            <button onClick={() => { setConfirm(null); void change(confirm); }}>Confirm</button>
+        </EditorDialog>}
         <p>Automatic runs use the saved workflow and need a running worker.</p>
         {!ready && <p>Save a ready workflow to enable triggers.</p>}
         <div className="ff-actions">
@@ -121,12 +142,16 @@ function Panel({ id, ready }: Props) {
         {error && <p role="alert">{error}</p>}
         {data && <>
             <h3>Webhook · {data.webhookEnabled ? "Enabled" : "Disabled"}</h3>
-            {data.webhookEnabled && <p>POST <code>/api/webhooks/{id}</code></p>}
+            {data.webhookEnabled && <div>POST <code>{endpoint}</code>
+                <button className="outline-action" onClick={async () => {
+                    try { await navigator.clipboard.writeText(endpoint); setCopy("Endpoint copied"); }
+                    catch { setCopy("Select and copy the endpoint manually."); }
+                }}>Copy endpoint</button><span role="status">{copy}</span></div>}
             <div className="ff-actions">
-                <button type="button" disabled={busy || !ready} onClick={() => void change(data.webhookEnabled ? "rotate" : "enable")}>
+                <button type="button" disabled={busy || !ready} onClick={() => data.webhookEnabled ? setConfirm("rotate") : void change("enable")}>
                     {data.webhookEnabled ? "Rotate signing key" : "Enable webhook"}
                 </button>
-                {data.webhookEnabled && <button type="button" disabled={busy} onClick={() => void change("revoke")}>
+                {data.webhookEnabled && <button type="button" disabled={busy} onClick={() => setConfirm("revoke")}>
                     Disable and revoke key
                 </button>}
             </div>
@@ -146,7 +171,7 @@ function Panel({ id, ready }: Props) {
                     onChange={e => setZone(e.target.value)} /></label>
                 <button type="button" disabled={busy || !ready} onClick={() => void change("schedule", true)}>Save and enable schedule</button>
                 {data.schedule?.nextAt && <button type="button" disabled={busy} onClick={() => void change("pause")}>Disable schedule</button>}
-                {data.schedule && <button type="button" disabled={busy} onClick={() => void change("remove")}>Remove schedule</button>}
+                {data.schedule && <button type="button" disabled={busy} onClick={() => setConfirm("remove")}>Remove schedule</button>}
             </div>
         </>}
     </div>;

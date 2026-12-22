@@ -376,7 +376,7 @@ function WorkflowManagement() {
 
     return (
 
-        <div className="workspace-page">
+        <div className="workspace-page flows flows-library">
 
             <header className="workspace-page-header">
 
@@ -403,7 +403,7 @@ function WorkflowManagement() {
             aria-hidden="true"
         />
 
-        Create workflow
+        New workflow
 
     </Link>
 
@@ -497,7 +497,7 @@ function WorkflowManagement() {
 
                     <div
 
-                        className="recent-workflow-state"
+                        className="recent-workflow-state skeleton"
 
                         role="status"
 
@@ -569,6 +569,12 @@ function WorkflowManagement() {
 
                     <div className="recent-workflow-state">
 
+                        <svg aria-hidden="true" className="ff-empty-art" viewBox="0 0 250 86" fill="none">
+                            <path d="M40 42H110C158 42 127 12 185 12H222M110 42C158 42 127 74 185 74H222"
+                                stroke="currentColor" strokeWidth="2" strokeDasharray="3 5"/>
+                            {[ [24,42],[115,42],[222,12],[222,74] ].map(([x,y]) =>
+                                <rect key={String(x)+y} x={x!-11} y={y!-11} width="22" height="22" rx="6" stroke="currentColor" fill="#231957" />)}
+                        </svg>
                         <span className="recent-empty-icon">
 
                             <GitBranch
@@ -729,6 +735,8 @@ function WorkflowManagement() {
 
                                 </div>
 
+                                <Link className="outline-action" aria-label={"Open editor for " + workflow.name}
+                                    to={`/workflows/${workflow.id}/editor`}>Open editor ↗</Link>
                             </li>
 
                         ))}

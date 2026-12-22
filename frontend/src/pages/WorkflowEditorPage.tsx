@@ -126,7 +126,7 @@ function WorkflowEditorContent({
 
                 <ArrowLeft size={17} aria-hidden="true" />
 
-                Back to workflow details
+                <span className="sr">Back to workflow details</span>
 
             </Link>
 
@@ -134,7 +134,7 @@ function WorkflowEditorContent({
             {state.status === "loading" && (
 
                 <div
-                    className="recent-workflow-state"
+                    className="recent-workflow-state skeleton"
                     role="status"
                 >
 

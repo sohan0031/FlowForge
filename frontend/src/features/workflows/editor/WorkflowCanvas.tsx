@@ -10,9 +10,7 @@ import {
     ReactFlow,
     Background,
     BackgroundVariant,
-    Controls,
     MiniMap,
-    MarkerType,
     ConnectionMode
 } from "@xyflow/react";
 
@@ -27,7 +25,10 @@ import type {
     OnConnectEnd
 } from "@xyflow/react";
 
-import { Network } from "lucide-react";
+import FlowEdge from "./FlowEdge";
+import { layoutMoves } from "./layout";
+import { WORKFLOW_LIMITS } from "../workflow.definition";
+import { Minus, Plus, Maximize, Waypoints, Network } from "lucide-react";
 
 import type { DraftWorkflowDefinition } from "../workflow.definition.ts";
 
@@ -45,6 +46,8 @@ import "@xyflow/react/dist/style.css";
 import "./editor.css";
 
 
+const duration = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
+const edgeTypes = { flow: FlowEdge };
 const nodeTypes = {
     workflow: WorkflowNode
 } satisfies NodeTypes;
@@ -55,16 +58,16 @@ const NODE_EXTENT: CoordinateExtent = [
 ];
 
 const FIT_VIEW_OPTIONS = {
-    padding: 0.2,
+    padding: 0.16,
     maxZoom: 1.25
 };
 
 const NODE_COLORS = {
-    trigger: "#fbbf24",
-    http: "#60a5fa",
-    transform: "#c084fc",
-    condition: "#2dd4bf",
-    output: "#4ade80"
+    trigger: "#bf68ff",
+    http: "#35e6ff",
+    transform: "#798aff",
+    condition: "#ffcb59",
+    output: "#31edc1"
 };
 
 
@@ -80,10 +83,12 @@ const EMPTY_SELECTION: EditorSelection = {
 
 
 export interface WorkflowCanvasProps {
+    invalid?: readonly string[];
+    locate?: { id:string };
 
     definition: DraftWorkflowDefinition;
 
-    onDropNode?: (type: WorkflowNodeType, position: XYPosition) => void;
+    onDropNode?: (type: WorkflowNodeType, position?: XYPosition) => void;
 
     onMoveNodes?: (
         updates: ReadonlyArray<{
@@ -119,7 +124,7 @@ type NodeView = Pick<
 
 export default function WorkflowCanvas({
 
-    definition,
+    definition, invalid, locate,
     onDropNode,
     onMoveNodes,
     selection = EMPTY_SELECTION,
@@ -144,6 +149,16 @@ export default function WorkflowCanvas({
         ReactFlowInstance<EditorNode, EditorEdge> | null
     >(null);
 
+    const [zoom,setZoom] = useState(100);
+
+    useEffect(() => {
+        if (locate) void instanceRef.current?.fitView({ nodes:[{ id:locate.id }], maxZoom:1, duration:duration() });
+    }, [locate]);
+    function arrange() {
+        const sizes = new Map([...nodeView].map(([id,view]) => [id, view.measured ?? {}]));
+        onMoveNodes?.(layoutMoves(definition, sizes));
+        requestAnimationFrame(() => void instanceRef.current?.fitView({...FIT_VIEW_OPTIONS, duration:duration()}));
+    }
     const dropped = useRef(false);
     const previousCount = useRef(graph.nodes.length);
 
@@ -155,12 +170,13 @@ export default function WorkflowCanvas({
             ...node,
 
             ...nodeView.get(node.id),
+            data: invalid?.includes(node.id) ? {...node.data, invalid:true} : node.data,
 
             selected: selection.nodeIds.includes(node.id)
 
         })),
 
-        [graph.nodes, nodeView, selection.nodeIds]
+        [graph.nodes, nodeView, selection.nodeIds, invalid]
 
     );
 
@@ -169,7 +185,7 @@ export default function WorkflowCanvas({
 
         () => graph.edges.map(edge => ({
 
-            ...edge,
+            ...edge, type:"flow",
 
             selected: selection.edgeIds.includes(edge.id)
 
@@ -190,8 +206,8 @@ export default function WorkflowCanvas({
         ) {
 
             void instanceRef.current?.setCenter(
-                lastNode.position.x + 116,
-                lastNode.position.y + 60,
+                lastNode.position.x + 128,
+                lastNode.position.y + 80,
                 { zoom: 1 }
             );
 
@@ -411,7 +427,7 @@ export default function WorkflowCanvas({
     return (
 
         <section
-            className="ff-canvas"
+            className={"ff-canvas" + (edges.length > 40 ? " ff-large" : "")}
             aria-label="Workflow graph"
             onDragOver={event => {
                 if (onDropNode && event.dataTransfer.types.includes(NODE_DRAG_TYPE)) {
@@ -425,8 +441,10 @@ export default function WorkflowCanvas({
                 const instance = instanceRef.current;
                 if (!instance || !onDropNode || !isNodeType(type)) return;
                 const position = instance.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-                dropped.current = true;
-                onDropNode(type, position);
+                const occupied = definition.nodes.some(n =>
+                    Math.abs(n.position.x-position.x) < 270 && Math.abs(n.position.y-position.y) < 180);
+                dropped.current = !occupied;
+                onDropNode(type, occupied ? undefined : position);
             }}
         >
 
@@ -447,6 +465,8 @@ export default function WorkflowCanvas({
                 onEdgesChange={handleEdgesChange}
 
                 nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
+                onMove={(_, viewport) => setZoom(Math.round(viewport.zoom * 100))}
 
                 forceColorMode="dark"
 
@@ -491,44 +511,41 @@ export default function WorkflowCanvas({
 
                 }}
 
-                defaultEdgeOptions={{
-
-                    markerEnd: {
-                        type: MarkerType.ArrowClosed
-                    },
-
-                    style: {
-                        strokeWidth: 2
-                    }
-
-                }}
-
             >
 
                 <Background
                     variant={BackgroundVariant.Dots}
-                    gap={22}
-                    size={1.2}
-                    color="#303a4b"
+                    gap={18}
+                    size={0.95}
+                    color="#28568b"
                 />
-
-                <Controls showInteractive={false} />
-
 
                 {graph.nodes.length > 0 && (
 
                     <MiniMap<EditorNode>
+                        width={215} height={104}
+                        nodeBorderRadius={10}
+                        maskStrokeColor="#bcaaff"
                         pannable
                         zoomable
+                        nodeStrokeColor={node => NODE_COLORS[node.data.workflowNode.type]}
                         nodeColor={node =>
                             NODE_COLORS[node.data.workflowNode.type]
                         }
-                        maskColor="rgba(13, 17, 26, 0.72)"
+                        maskColor="rgba(2, 5, 24, 0.68)"
                     />
 
                 )}
 
             </ReactFlow>
+            <div className="ff-zoom ff-dock">
+                <button aria-label="Zoom out" onClick={() => void instanceRef.current?.zoomOut({duration:duration()})}><Minus /></button>
+                <span>{zoom}%</span>
+                <button aria-label="Zoom in" onClick={() => void instanceRef.current?.zoomIn({duration:duration()})}><Plus /></button>
+                <button aria-label="Fit view" onClick={() => void instanceRef.current?.fitView({...FIT_VIEW_OPTIONS,duration:duration()})}><Maximize /></button>
+                <button aria-label="Auto layout" title="Auto layout" disabled={!onMoveNodes || !nodes.length} onClick={arrange}><Waypoints /><span>Auto layout</span></button>
+            </div>
+            <div className="ff-count">{nodes.length}/{WORKFLOW_LIMITS.MAX_NODES} nodes · {edges.length} connections</div>
 
 
             {graph.nodes.length === 0 && (

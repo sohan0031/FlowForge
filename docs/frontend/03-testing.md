@@ -105,3 +105,13 @@ To repeat the manual check, confirm a disposable PostgreSQL cluster, apply the r
 5. Check keyboard alternatives, Cancel focus, Escape, canvas and panel dimensions, overflow and dialog visibility. The in-app browser was checked at 1366×900, 768×1024 and 390×844. Other browsers and physical devices remain unverified.
 
 Full automated browser journeys remain future work. Module 11 automated tests exercise direct execution, transformation, both branches, failure outcomes and persisted history with controlled HTTP fixtures. The owner manual execution checklist is in the [direct execution guide](../backend/02-direct-execution.md).
+
+## UI-2 owner verification checklist
+
+Use a disposable workflow in the existing manual stack. Avoid recording signing keys. The prior browser results above predate UI-2.
+
+1. Check 1920×1080, 1536×864, 1366×768, 1280×720, 1024×768, 768×1024, 390×844 and 360×800. Check long names, focus, the rail, drawer, secondary actions, touch controls and reduced motion.
+2. Filter and page through cards. Create a draft, edit metadata and confirm version, timestamps, graph preview and counts. Cancel deletion.
+3. Add all five node types by keyboard and drag. Configure an approved product URL, select fields and use a typed condition with two outputs. Test invalid connections, Apply, Reset, minimize, close, pending edits and the leave prompt.
+4. Test zoom, fit, minimap, multi-selection, deletion and auto layout including disconnected nodes. Save custom positions, reopen and compare. Validate an incomplete draft, locate a problem, fix it and run a clean READY workflow. Open execution history.
+5. Check webhook copy and one-time key handling, cancellation and confirmation for rotation and revocation. Verify schedule validation, zone, next due, pause and removal. Disable test automation and delete only your test workflow.

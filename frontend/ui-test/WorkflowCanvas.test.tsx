@@ -103,3 +103,15 @@ test("Displays all five node types and condition ports", () => {
     expect(screen.getByText("False")).toBeTruthy();
 
 });
+test("Layout only moves nodes after an explicit action and remains keyboard accessible", () => {
+    const onMoveNodes = vi.fn();
+    render(<WorkflowCanvas definition={{nodes:[createDraftNode("trigger",{x:42,y:5},"a")],edges:[]}}
+        onMoveNodes={onMoveNodes} />);
+    expect(onMoveNodes).not.toHaveBeenCalled();
+    const action = screen.getByRole("button",{name:"Auto layout"});
+    action.focus();
+    expect(document.activeElement).toBe(action);
+    action.click();
+    expect(onMoveNodes).toHaveBeenCalledWith([{id:"a",position:{x:0,y:-84}}]);
+    for (const name of ["Zoom in","Zoom out","Fit view"]) screen.getByRole("button",{name});
+});

@@ -81,6 +81,7 @@ export default function WorkflowMetadataFields({
                     }
                 />
 
+                <small>{values.name.length} / 150 characters</small>
                 {errors.name && (
 
                     <p
@@ -132,6 +133,7 @@ export default function WorkflowMetadataFields({
                     }
                 />
 
+                <small>{values.description.length} / 2000 characters</small>
                 {errors.description && (
 
                     <p

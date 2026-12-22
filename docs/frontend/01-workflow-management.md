@@ -9,6 +9,10 @@ list, and delete their workflows.
 All workflow operations are integrated with the backend
 REST API and PostgreSQL persistence.
 
+## UI-2 management
+
+Library cards use the existing owner-scoped cursor page. Summaries do not contain graph data. Counts and the SVG preview appear on details, avoiding a detail request per card. Details and editor share saved-run polling and the automatic trigger dialog. Metadata changes still require the loaded version. See the [manual checklist](03-testing.md#ui-2-owner-verification-checklist).
+
 ## Implemented Features
 
 - Authenticated workflow management.
@@ -127,4 +131,4 @@ npm run build
 - Run saved workflow supports clean READY graphs using all five MVP node types.
 - Execution history displays existing persisted records.
 - Authentication sessions are currently stored in memory.
-- Secure session restoration is planned for Module 15.
+- Session restoration follows the [Module 15 session policy](../authentication/02-session-security.md).

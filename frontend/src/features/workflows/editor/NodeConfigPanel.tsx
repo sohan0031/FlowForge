@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import type { FormEvent } from "react";
 
 import {
-    Settings2,
+    X, PanelRightClose, Settings2,
     Check,
     RotateCcw,
     CircleAlert
@@ -24,12 +24,14 @@ import type {
 
 import { EditorRuleError } from "./editor.operations.ts";
 
+import NodeIcon from "./NodeIcon";
 import { NODE_LABELS } from "./editor.model.ts";
 
 
 interface NodeConfigPanelProps {
 
     node: DraftWorkflowNode;
+    close?: () => void;
     draft?: {
         value: NodeConfigForm | null;
         change: (value: NodeConfigForm | null) => void;
@@ -63,12 +65,15 @@ const operators = [
 export default function NodeConfigPanel({
 
     node,
+    close,
     draft,
     onApply
 
 }: NodeConfigPanelProps) {
 
     const panelId = useId();
+    const [folded, setFolded] = useState(false);
+    const [applied, setApplied] = useState(false);
 
     const [local, setLocal] = useState<NodeConfigForm | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -91,6 +96,7 @@ export default function NodeConfigPanel({
 
     ) {
 
+        setApplied(false);
         setForm({
             ...form,
 
@@ -105,6 +111,7 @@ export default function NodeConfigPanel({
 
     function reset() {
 
+        setApplied(false);
         setForm(createNodeConfigForm(node));
 
         setError(null);
@@ -126,6 +133,7 @@ export default function NodeConfigPanel({
             );
 
             onApply(node.id, form);
+            setApplied(true);
 
             if (draft) draft.change(null);
             else setForm(createNodeConfigForm(updated));
@@ -149,6 +157,9 @@ export default function NodeConfigPanel({
     }
 
 
+    if (folded) return <button type="button" className="icon-action ff-reopen" title="Open inspector"
+        aria-label="Open inspector" onClick={() => setFolded(false)}><Settings2 /></button>;
+
     return (
 
         <aside
@@ -158,16 +169,20 @@ export default function NodeConfigPanel({
 
             <header className="ff-config-header">
 
-                <Settings2 size={20} aria-hidden="true" />
+                <NodeIcon type={node.type} />
 
                 <div>
 
                     <h2>Node configuration</h2>
 
                     <p>{NODE_LABELS[node.type]}</p>
+                    <p title={node.label}>{node.label}</p>
 
                 </div>
 
+                <button type="button" className="icon-action" title="Minimize inspector" aria-label="Minimize inspector"
+                    onClick={() => setFolded(true)}><PanelRightClose size={18} /></button>
+                {close && <button type="button" className="icon-action" aria-label="Close inspector" onClick={close}><X size={18} /></button>}
             </header>
 
 
@@ -459,7 +474,8 @@ export default function NodeConfigPanel({
                                     const valueType =
                                         event.target.value as ValueType;
 
-                                    setForm({
+                                    setApplied(false);
+        setForm({
                                         ...form,
                                         valueType,
 
@@ -604,7 +620,7 @@ export default function NodeConfigPanel({
 
                     {dirty
                         ? "Unapplied configuration changes"
-                        : "Configuration up to date"}
+                        : applied ? "Configuration updated" : "Configuration up to date"}
 
                 </div>
 

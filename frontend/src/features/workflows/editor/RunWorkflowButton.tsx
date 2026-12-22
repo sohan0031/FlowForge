@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Play, History } from "lucide-react";
 import { Link } from "react-router";
 import { useAuth } from "../../auth/auth.context.ts";
 import { ApiError } from "../../../services/api.ts";
@@ -7,9 +8,10 @@ import type { RunResult } from "../../executions/execution.api.ts";
 import { activeStatus, executionPoll } from "../../executions/execution.poll.ts";
 import type { WorkflowDetail } from "../workflow.types.ts";
 
-export default function RunWorkflowButton({ workflow, disabled }: { workflow: WorkflowDetail; disabled: boolean }) {
+export default function RunWorkflowButton({ workflow, disabled, history = true }: { workflow: WorkflowDetail; disabled: boolean; history?: boolean }) {
     const client = useAuth();
     const active = useRef<AbortController | null>(null);
+    const [dismissed,setDismissed] = useState(false);
     const [running, setRunning] = useState(false);
     const [last, setLast] = useState<RunResult | null>(null);
     const [error, setError] = useState("");
@@ -43,6 +45,7 @@ export default function RunWorkflowButton({ workflow, disabled }: { workflow: Wo
         const controller = new AbortController();
         active.current = controller;
         setRunning(true);
+        setDismissed(false);
         setLast(null);
         setError("");
         try {
@@ -60,11 +63,12 @@ export default function RunWorkflowButton({ workflow, disabled }: { workflow: Wo
         }
     }
 
-    return <div className="ff-actions">
-        <button type="button" disabled={running || !!pendingId || disabled || workflow.status !== "READY"}
-            onClick={() => void run()}>{running ? "Running…" : "Run saved workflow"}</button>
-        {last && <span role="status">Run {last.status.toLowerCase()}. <Link to={"/executions/" + last.id}>View execution</Link></span>}
+    return <div className="ff-run">
+        <button className="primary-action" aria-label={running ? "Running…" : "Run saved workflow"} title="Run saved workflow" type="button" disabled={running || !!pendingId || disabled || workflow.status !== "READY"}
+            onClick={() => void run()}><Play size={19} /><span>{running ? "Running…" : "Run workflow"}</span></button>
+        {last && !dismissed && <span role="status">Run {last.status.toLowerCase()}. <Link to={"/executions/" + last.id}>View execution</Link>
+            {!pendingId && <button className="icon-action" aria-label="Dismiss run result" onClick={() => setDismissed(true)}>×</button>}</span>}
         {error && <span role="alert">{error}</span>}
-        <Link to={"/executions?workflowId=" + workflow.id}>Execution history</Link>
+        {history && <Link className="ff-history" title="Execution history" aria-label="Execution history" to={"/executions?workflowId=" + workflow.id}><History size={20} /><span>Execution history</span></Link>}
     </div>;
 }

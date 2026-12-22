@@ -1,361 +1,3 @@
-.ff-canvas {
-    position: relative;
-    height: clamp(420px, 68vh, 780px);
-    width: 100%;
-    min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--background);
-}
-
-.ff-canvas .react-flow {
-    color-scheme: dark;
-
-    --xy-background-color: var(--background);
-    --xy-edge-stroke: #8593ac;
-    --xy-edge-label-background-color: #1c2638;
-    --xy-edge-label-color: var(--text-primary);
-
-    --xy-controls-button-background-color: var(--surface);
-    --xy-controls-button-background-color-hover: var(--surface-hover);
-    --xy-controls-button-color: var(--text-primary);
-    --xy-controls-button-border-color: var(--border);
-
-    --xy-minimap-background-color: var(--surface);
-}
-
-
-/* Workflow nodes */
-
-.ff-node {
-    --node-color: #818cf8;
-
-    position: relative;
-    width: 232px;
-    padding: 14px;
-
-    border: 1px solid var(--border);
-    border-top: 3px solid var(--node-color);
-    border-radius: 12px;
-
-    background: var(--surface);
-    color: var(--text-primary);
-
-    box-shadow: 0 6px 18px #0003;
-}
-
-.ff-node--trigger {
-    --node-color: #fbbf24;
-}
-
-.ff-node--http {
-    --node-color: #60a5fa;
-}
-
-.ff-node--transform {
-    --node-color: #c084fc;
-}
-
-.ff-node--condition {
-    --node-color: #2dd4bf;
-}
-
-.ff-node--output {
-    --node-color: #4ade80;
-}
-
-.ff-node--selected {
-    outline: 2px solid var(--node-color);
-    outline-offset: 2px;
-}
-
-.ff-node-heading {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-}
-
-.ff-node-icon {
-    display: grid;
-    flex: 0 0 42px;
-    height: 42px;
-    place-items: center;
-
-    border-radius: 10px;
-    color: var(--node-color);
-
-    background: color-mix(
-        in srgb,
-        var(--node-color) 14%,
-        transparent
-    );
-}
-
-.ff-node-text {
-    display: grid;
-    min-width: 0;
-    gap: 5px;
-}
-
-.ff-node-text strong {
-    font-size: 14px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.ff-node-text span {
-    font-size: 11px;
-    color: var(--text-secondary);
-}
-
-
-/* Connection handles */
-
-.ff-node .react-flow__handle {
-    width: 11px;
-    height: 11px;
-    border: 2px solid var(--surface);
-    background: var(--node-color);
-}
-
-.ff-node .ff-hidden-handle {
-    opacity: 0;
-    pointer-events: none;
-}
-
-
-/* Conditional branches */
-
-.ff-branch-ports {
-    display: grid;
-    gap: 12px;
-    margin-top: 14px;
-    padding-top: 12px;
-
-    border-top: 1px solid var(--border);
-}
-
-.ff-branch-ports > div {
-    position: relative;
-    padding-right: 6px;
-    text-align: right;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.ff-branch-ports > div .react-flow__handle {
-    right: -20px;
-}
-
-.ff-branch-true {
-    color: var(--success);
-}
-
-.ff-branch-false {
-    color: var(--danger);
-}
-
-.ff-branch-true .react-flow__handle {
-    background: var(--success);
-}
-
-.ff-branch-false .react-flow__handle {
-    background: var(--danger);
-}
-
-
-/* Empty graph */
-
-.ff-empty-graph {
-    position: absolute;
-    inset: 0;
-
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 12px;
-
-    padding: 24px;
-    text-align: center;
-    pointer-events: none;
-}
-
-.ff-empty-graph svg {
-    color: var(--accent);
-}
-
-.ff-empty-graph p {
-    color: var(--text-secondary);
-    font-size: 14px;
-}
-
-
-/* Responsive behaviour */
-
-@media (max-width: 600px) {
-
-    .ff-canvas {
-        height: 60vh;
-        min-height: 380px;
-    }
-
-    .ff-canvas .react-flow__minimap {
-        display: none;
-    }
-
-}
-
-.workspace-page.ff-editor-page {
-    max-width: none;
-}
-
-.ff-editor-page h1 {
-    overflow-wrap: anywhere;
-}
-
-.ff-preview-label {
-    cursor: default;
-}
-
-.ff-edit-status {
-    flex-shrink: 0;
-    color: var(--warning);
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.ff-local-note {
-    color: var(--text-secondary);
-    font-size: 13px;
-    margin-bottom: 20px;
-}
-
-
-/* Node palette */
-
-.ff-palette {
-    margin-bottom: 16px;
-    padding: 16px;
-
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-}
-
-.ff-palette-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
-.ff-palette-heading h2 {
-    font-size: 15px;
-}
-
-.ff-palette-heading span {
-    color: var(--text-secondary);
-    font-size: 12px;
-}
-
-.ff-palette-items {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.ff-palette-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-
-    padding: 10px 12px;
-
-    border: 1px solid var(--border);
-    border-radius: 8px;
-
-    background: var(--background);
-    color: var(--text-primary);
-
-    font-size: 12px;
-}
-
-.ff-palette-button svg:first-child {
-    color: var(--node-color);
-}
-
-.ff-palette-button:hover:not(:disabled) {
-    border-color: var(--node-color);
-    background: var(--surface-hover);
-}
-
-.ff-palette-button:disabled {
-    opacity: 0.45;
-}
-
-
-/* Responsive palette */
-
-@media (max-width: 600px) {
-
-    .ff-palette-button {
-        flex: 1 1 130px;
-        justify-content: space-between;
-    }
-
-}
-
-.ff-editor-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
-.ff-editor-toolbar > span {
-    color: var(--text-secondary);
-    font-size: 13px;
-}
-
-.ff-delete-selection:not(:disabled) {
-    color: var(--danger);
-}
-
-.ff-canvas .react-flow__edge.selected .react-flow__edge-path {
-    stroke: var(--accent-hover);
-    stroke-width: 3;
-}
-
-.ff-canvas .react-flow__connection-path {
-    stroke: var(--accent);
-    stroke-width: 2;
-}
-
-/* Editor and configuration layout */
-
-.ff-editor-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    gap: 16px;
-}
-
-.ff-editor-body--configured {
-    grid-template-columns: minmax(0, 1fr) 320px;
-}
-
-.ff-editor-body > .ff-canvas {
-    min-width: 0;
-}
-
-
 /* Configuration panel */
 
 .ff-config-panel {
@@ -517,87 +159,259 @@
 }
 
 
-/* Responsive configuration layout */
 
-@media (max-width: 1100px) {
+/* Studio frame. Keep graph transforms on the React Flow wrappers. */
+.workspace-page.ff-editor-page {
+    --bar:74px;--glass-bar:linear-gradient(120deg,#181930ef,#091126f5);
+    display:flex;flex-direction:column;position:relative;height:100dvh;min-height:0;
+    padding:0;margin:0;max-width:none;width:100%;background:#060b1d;isolation:isolate
+}
+.ff-editor-page>.workflow-back-link {position:absolute;top:calc(var(--bar)/2 - 21px);left:12px;
+    width:42px;height:42px;justify-content:center;margin:0;z-index:4;color:white}
+.ff-head,.ff-edit-status,.ff-head>button,.ff-head .ff-triggers>div button,.ff-dock,.ff-editor-toolbar,.ff-palette-items,.ff-palette-button,.ff-zoom button {
+    display:flex;align-items:center;gap:10px
+}
+.ff-head {min-height:var(--bar);padding:8px 18px 8px 66px;border-bottom:1px solid #303960;background:#080c1c;gap:12px;font-size:14px}
+.ff-title {display:grid;grid-template-columns:minmax(0,max-content) auto;gap:3px 12px;align-items:center;min-width:0;flex:1}
+.ff-title h1 {font-size:clamp(19px,1.52vw,28px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ff-title .pill {justify-self:start;text-transform:capitalize;font-size:13px}
+.ff-edit-status {grid-column:1/-1;font-size:13px;color:var(--text-secondary);gap:7px}
+.ff-version:before {content:"· ";color:var(--accent)}
+.ff-head .ff-run {display:contents}
+.ff-head .ff-history {order:2;flex-wrap:nowrap}
+.ff-head>button {order:3}
+.ff-head .ff-run>button {order:4}
+.ff-head>button,.ff-head .ff-triggers>div button,.ff-dock button,.ff-palette button {
+    background:none;border:1px solid transparent;border-radius:9px;color:white;padding:10px;min-height:42px;justify-content:center
+}
+.ff-head>button.ff-validate {border-color:#abb6e1;padding-inline:16px}
+.ff-head :is(button,a):hover:not(:disabled,.primary-action),.ff-dock button:enabled:hover {background-color:#ffffff12;color:var(--accent-hover)}
+.ff-editor-page button:disabled {opacity:.5}
+.ff-head .ff-run>span {position:absolute;top:calc(var(--bar) + 95px);right:16px;z-index:6;padding:12px;
+    max-width:min(330px,87vw);background:#10192f;border:1px solid var(--border);border-radius:12px;animation:enter .22s}
+.ff-head .ff-run>[role=alert],.ff-stage>.auth-alert {color:var(--danger)}
+.ff-notices {max-height:19dvh;overflow:auto;flex:none;background:#11152b;overflow-wrap:anywhere}
+.ff-notices>* {padding:8px 16px;margin:0;font-size:13px;animation:enter .2s}
+.ff-notices .ff-result strong {color:var(--success)}
+.ff-notices .ff-result:has(ul) strong {color:var(--warning)}
+.ff-notices ul {margin:5px 0}
+.ff-notices li button {margin:3px 12px;padding:5px 9px}
+.ff-local-note {color:var(--text-secondary)}
+.ff-stage {flex:1;min-height:0;position:relative;container-type:inline-size}
+.ff-stage.inspecting {margin-right:342px}
+.ff-stage>.auth-alert {position:absolute;top:94px;left:12px;margin:0;max-width:90%;background:#301924;z-index:6}
+.ff-editor-body,.ff-canvas {height:100%;min-width:0}
+.ff-canvas {position:relative;isolation:isolate;overflow:hidden;
+    background:radial-gradient(ellipse at 11% 25%,#4d1cb34d,transparent 37%),
+    radial-gradient(ellipse at 93% 24%,#00788540,transparent 31%),radial-gradient(ellipse at 82% 100%,#0652752e,transparent 35%),#050b20}
+.ff-canvas .react-flow {--xy-background-color:transparent;background:transparent;--xy-minimap-background-color:#0a1126}
+.ff-empty-graph {position:absolute;inset:25% 5%;pointer-events:none;display:grid;justify-items:center;align-content:center;gap:12px;color:var(--text-secondary);text-align:center}
+.ff-empty-graph strong {color:white;font-size:23px}
+.ff-empty-graph svg {color:var(--accent);filter:drop-shadow(0 0 10px #8341fc)}
+.ff-palette,.ff-dock,.ff-count,.ff-canvas .react-flow__minimap {
+    background:var(--glass-bar);box-shadow:inset 0 1px 7px #829fff14,0 8px 22px #0004;
+    border:1px solid #56658e;border-radius:14px;font-size:14px
+}
+.ff-palette,.ff-dock,.ff-count {position:absolute;z-index:5;padding:4px 8px;max-width:calc(100% - 20px)}
+.ff-palette {top:22px;left:50%;translate:-50% 0;width:max-content;padding:7px 12px;animation:enter .3s}
+.ff-palette-items {gap:4px}
+.ff-palette-button {white-space:nowrap;text-transform:capitalize;font-weight:500}
+.ff-palette button {padding-inline:clamp(10px,1.3cqw,26px)}
+.ff-palette button+button {border-left-color:#526185;border-top-left-radius:0;border-bottom-left-radius:0}
+.ff-palette button svg {color:var(--node-color);filter:drop-shadow(0 0 7px color-mix(in srgb,var(--node-color) 55%,transparent))}
+.ff-palette button:hover:enabled {background:#ffffff0e;color:var(--node-color)}
+.ff-palette button:enabled {cursor:grab}
+.ff-palette button:active:enabled {cursor:grabbing}
+.ff-dock {bottom:24px;gap:4px;animation:enter .25s ease-out}
+.ff-dock svg {width:19px;height:19px}
+.ff-zoom {left:22px}
+.ff-zoom>span {min-width:52px;text-align:center}
+.ff-zoom button:nth-last-child(-n+2) {border-left-color:var(--border);border-radius:0}
+.ff-tools {left:52%;translate:-50% 0;width:max-content}
+.ff-dock .ff-actions,.ff-editor-toolbar {gap:5px;flex-wrap:nowrap;min-width:0}
+.ff-dock select {padding:8px;min-height:40px;width:100%;text-overflow:ellipsis;max-width:154px;border:1px solid #3c456a;border-radius:8px;background:#10172c;color:white}
+.ff-dock label {min-width:0}
+.ff-dock .ff-picker>span {position:absolute;clip-path:inset(50%);width:1px}
+.ff-dock button {display:flex;align-items:center;gap:7px;min-width:40px}
+.ff-editor-toolbar>span {border:1px solid #364675;padding:5px 10px;border-radius:8px;white-space:nowrap;background:#16203a;font-size:13px}
+.ff-delete-selection:enabled {color:var(--danger)}
+.ff-count {right:22px;bottom:18px;width:217px;padding:10px 14px;color:var(--text-secondary);pointer-events:none}
+.ff-canvas:has(.react-flow__minimap) .ff-count {border-top-left-radius:0;border-top-right-radius:0}
+.ff-canvas .react-flow__minimap {margin:0;bottom:56px;right:22px;border-bottom-left-radius:0;border-bottom-right-radius:0;overflow:hidden}
+.ff-canvas .react-flow__minimap-node {fill-opacity:.45;stroke-width:2}
+/* Node identities */
+.ff-node--trigger {--node-color:#c56bff}
+.ff-node--http {--node-color:#45e5ff}
+.ff-node--transform {--node-color:#8090ff}
+.ff-node--condition {--node-color:#ffcd66}
+.ff-node--output {--node-color:#3ff6c6}
+.ff-node {position:relative;width:256px;padding:15px 17px;border:1.5px solid var(--node-color);border-radius:14px;
+    background:linear-gradient(135deg,color-mix(in srgb,var(--node-color) 18%,#10152d),#0a1125 78%);
+    box-shadow:inset 0 0 24px color-mix(in srgb,var(--node-color) 12%,transparent),0 6px 20px #02051688;
+    transition:box-shadow .2s;animation:ff-reveal .22s}
+.ff-node:hover,.ff-node--selected {box-shadow:0 0 22px color-mix(in srgb,var(--node-color) 38%,transparent),inset 0 0 24px color-mix(in srgb,var(--node-color) 21%,transparent)}
+.ff-node--selected {outline:2px solid var(--node-color)}
+.ff-node:has(b) {border-color:var(--danger)}
+.ff-node-heading {display:flex;align-items:center;gap:12px;text-transform:uppercase;font-size:12px;font-weight:600}
+.ff-node-heading b {color:var(--danger);font-size:10px}
+.ff-node-icon {display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:11px;border:1px solid currentColor;color:var(--node-color);
+    background:#0b1027;box-shadow:inset 0 0 17px color-mix(in srgb,currentColor 60%,transparent),0 0 13px color-mix(in srgb,currentColor 42%,transparent)}
+.ff-node>strong {display:block;margin:9px 0 6px;font-size:20px;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ff-node>p {color:#d6defa;font-size:15px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ff-node--condition>p {font-family:monospace;background:#090d1c99;width:fit-content;max-width:100%;border:1px solid #51465a;border-radius:7px;padding:4px 9px}
+.ff-node .react-flow__handle {height:17px;width:17px;border:3px solid var(--node-color);background:#101831;box-shadow:0 0 10px var(--node-color)}
+.ff-node .react-flow__handle:hover,.ff-node .react-flow__handle.valid {background:var(--node-color)}
+.ff-node .ff-hidden-handle {opacity:0;pointer-events:none}
+.ff-branch-ports>div {position:absolute;right:0;color:var(--node-color);font-size:10px;text-transform:uppercase;font-weight:700;padding-right:13px}
+.ff-branch-true {top:28%;--node-color:var(--success)}
+.ff-branch-false {bottom:23%;--node-color:var(--danger)}
+.ff-branch-ports>div .react-flow__handle {right:-2px}
+.ff-wire {filter:drop-shadow(0 0 5px currentColor)}
+.ff-trail {stroke:white;stroke-width:4;stroke-linecap:round;stroke-dasharray:1 32;animation:travel 5s linear infinite}
+.ff-large .ff-trail {display:none}
+.ff-large .ff-wire {filter:none}
+.ff-canvas .react-flow__connection-path {stroke:var(--cyan);stroke-width:3}
+@keyframes ff-reveal {from {opacity:0}}
 
-    .ff-editor-body--configured {
-        grid-template-columns: minmax(0, 1fr);
+
+/* Inspector and responsive controls */
+.ff-config-panel {
+    position:absolute;top:12px;bottom:12px;right:-330px;width:318px;overflow:auto;overscroll-behavior:contain;
+    background:linear-gradient(155deg,#202042,#0e1529 26%,#080e20);border-color:#515c86;
+    box-shadow:0 8px 40px #02041780;animation:ff-open .23s ease-out;z-index:9
+}
+.ff-config-header {align-items:center;position:sticky;top:-18px;background:#151b34;padding-block:12px;z-index:1;margin-inline:-18px;padding-inline:16px}
+.ff-config-header button {margin-left:auto}
+.ff-config-actions {position:sticky;bottom:-18px;background:#0c1225;margin-inline:-18px;padding:12px 16px}
+.ff-config-apply,.ff-config-apply:hover:enabled {background:var(--action);font-size:14px;min-height:44px}
+.ff-config-form .ff-config-field :is(input,textarea,select) {background:#0b1123;border-color:#495278;font-size:15px;min-height:44px}
+.ff-config-status {color:var(--accent-hover)}
+.ff-stage .ff-config-header>div {min-width:0;overflow-wrap:anywhere}
+@keyframes ff-open {from {opacity:0;transform:translateX(16px)}}
+@container (width < 1380px) {
+    .ff-zoom {left:12px}
+    .ff-zoom button span {display:none}
+    .ff-tools {left:49%}
+    .ff-tools select {max-width:118px}
+    .ff-tools form button span {display:none}
+}
+@container (width < 1140px) {
+    .ff-tools {left:auto;right:14px;translate:none}
+    .ff-canvas .react-flow__minimap {bottom:128px;right:14px}
+    .ff-count {right:14px;bottom:90px}
+}
+@container (width < 920px) {
+    .ff-palette button span {position:absolute;width:1px;clip-path:inset(50%)}
+    .ff-palette button {min-width:56px}
+    .ff-palette button:is(:hover,:focus-visible):after {content:attr(title);position:absolute;top:110%;background:#141831;padding:6px;border-radius:6px;left:0;right:0;white-space:normal}
+    .ff-tools {max-width:calc(100% - 292px)}
+    .ff-tools select {max-width:106px}
+    .ff-tools .ff-actions {min-width:0}
+    .ff-tools form {flex:1}
+    .ff-tools .ff-picker {flex:1}
+    .ff-dock .ff-actions>button:disabled {display:none}
+}
+@container (width < 790px) {
+    .ff-canvas .react-flow__minimap {display:none}
+    .ff-count {width:auto;bottom:79px;right:10px;font-size:11px;padding:7px}
+    .ff-tools {max-width:calc(100% - 20px);bottom:10px;right:10px;left:10px;width:auto;justify-content:space-between}
+    .ff-tools>.ff-actions {flex:1}
+    .ff-tools select {max-width:148px;font-size:13px}
+    .ff-zoom {bottom:72px;left:10px}
+}
+@container (width < 535px) {
+    .ff-palette {top:10px;padding:3px}
+    .ff-palette button {min-width:48px}
+    .ff-count {top:70px;bottom:auto}
+    .ff-zoom {padding:1px 5px}
+    .ff-tools:has(form) {flex-wrap:wrap;gap:0}
+    .ff-tools:has(form)>.ff-actions {display:contents}
+    .ff-tools form {order:3;flex:1 0 100%}
+    .ff-tools form label {flex:1}
+    .ff-tools:has(form.ff-actions) ~ .ff-editor-body .ff-zoom {bottom:118px}
+    .ff-tools button {padding-inline:5px}
+}
+@media(max-width:1320px) {
+    .ff-head {gap:5px}
+}
+@media(max-width:1050px) {
+    .ff-head>button span {display:none}
+    .ff-head>button.ff-validate {padding:10px}
+    .ff-stage.inspecting {margin-right:0}
+    .ff-config-panel {right:8px;width:min(345px,calc(100% - 16px));top:8px;bottom:8px}
+}
+@media(max-width:768px) {
+    .workspace-page.ff-editor-page {height:calc(100dvh - 65px)}
+    .ff-head {padding-right:8px;padding-left:52px}
+    .ff-config-panel .ff-config-field :is(input,textarea,select) {font-size:16px}
+    .ff-config-actions {bottom:-18px}
+}
+@media(max-width:660px) {
+    .ff-head {display:grid;grid-template-columns:repeat(3,44px) minmax(0,1fr);gap:4px;padding:8px 10px}
+    .ff-head .ff-title {grid-column:1/-1;margin-left:44px;margin-bottom:4px}
+    .ff-editor-page>.workflow-back-link {top:9px;left:5px}
+    .ff-head .ff-triggers>div button {padding:8px}
+    .ff-head .ff-run>button {padding:8px;font-size:13px;gap:4px}
+    .ff-head .ff-history {justify-content:center}
+    .ff-head .ff-run>span {top:115px}
+    .ff-title .pill {font-size:12px}
+}
+@media(max-height:650px) {
+    .ff-canvas .react-flow__minimap {display:none}
+    .ff-count {display:none}
+    .ff-palette {top:6px;padding-block:0}
+}
+
+.ff-stage.inspecting:has(.ff-reopen) {margin-right:0}
+.ff-reopen {position:absolute;right:14px;top:18px;z-index:8;background:#151935}
+.ff-config-header>div {flex:1}
+.ff-config-header p {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ff-config-header {gap:6px}
+.ff-config-header .ff-node-icon {width:38px;height:38px}
+.ff-head .ff-run>span+span {top:calc(var(--bar) + 155px)}
+.ff-head .ff-run>span button {margin-left:6px}
+.ff-stage:has(.ff-config-panel) .ff-canvas .react-flow__minimap {max-width:100%}
+@media(max-width:1050px) {
+    .ff-stage:has(.ff-config-panel)>.auth-alert {z-index:10;top:64px;max-width:280px}
+    .ff-config-panel {max-height:calc(100% - 16px)}
+}
+@container (width < 930px) {
+    .ff-reopen {top:78px;right:12px}
+    .ff-editor-body:has(.ff-reopen) .ff-count {left:12px;right:auto}
+}
+@media(prefers-reduced-motion:no-preference) {
+    @supports (transition-behavior:allow-discrete) {
+        .ff-dialog {transition:opacity .16s,display .16s allow-discrete,overlay .16s allow-discrete}
+        .ff-dialog:not([open]) {opacity:0}
     }
-
 }
 
-@media (max-width: 480px) {
-
-    .ff-config-panel {
-        padding: 14px;
-    }
-
-    .ff-config-actions {
-        flex-wrap: wrap;
-    }
-
+.ff-secondary>button {display:none}
+#workflow-actions {display:flex;gap:12px;align-items:center}
+.ff-head .ff-secondary .ff-history span,.ff-head .ff-secondary .ff-triggers>div button span {display:inline}
+.ff-method {display:inline-block;font-size:12px;padding:1px 5px;margin-right:6px;border:1px solid #317b71;border-radius:6px;background:#063434;color:var(--success)}
+.ff-edit-status span:first-of-type {animation:ff-reveal .2s}
+.ff-editor-page .ff-config-panel {transition:opacity .18s, transform .18s}
+@media(max-width:1200px) {
+    .ff-secondary {position:relative}
+    .ff-secondary>button {display:grid}
+    #workflow-actions {display:none}
+    #workflow-actions.shown {display:grid;position:absolute;right:0;top:calc(100% + 8px);z-index:15;gap:6px;
+        padding:10px;background:#10162b;border:1px solid #52618d;border-radius:12px;white-space:nowrap;animation:enter .2s}
+}
+@media(max-width:660px) {
+    #workflow-actions.shown {right:auto;left:0}
 }
 
-.ff-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
+.ff-node--condition>strong {padding-right:44px}
+.ff-node--condition>p {max-width:calc(100% - 44px)}
+.ff-canvas .react-flow__edge:focus-visible .ff-wire {filter:drop-shadow(0 0 6px white)}
+.ff-canvas .react-flow__node:focus-visible .ff-node {outline:3px solid white;outline-offset:4px}
+.ff-canvas .react-flow__node.dragging .ff-node {transition:none}
+.ff-canvas .react-flow__edge.selected .ff-wire {filter:drop-shadow(0 0 6px #d8c7ff)}
+.ff-canvas .react-flow__node.dragging {cursor:grabbing}
+@media(max-width:768px) {
+    .ff-config-panel {animation:ff-open .22s ease-out}
+    .ff-head .ff-secondary .icon-action {width:44px}
+    .ff-editor-page .ff-head>button {min-height:44px}
 }
-
-.ff-actions, .ff-result {
-    margin-block: 12px;
-    overflow-wrap: anywhere;
-}
-
-.ff-actions button {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text-primary);
-    border-radius: 8px;
-    padding: 10px 14px;
-    font-weight: 600;
-}
-
-.ff-actions button:not(:disabled):hover {
-    border-color: var(--accent);
-}
-
-.ff-actions button:disabled {
-    opacity: .6;
-    cursor: not-allowed;
-}
-
-.ff-dialog {
-    margin: auto;
-    max-width: min(480px, 94vw);
-    background: var(--surface);
-    color: var(--text-primary);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 22px;
-}
-
-.ff-dialog h2 { font-size: 18px; }
-.ff-dialog::backdrop { background: #060912bc; }
-.ff-result ul { padding-left: 20px; }
-.ff-editor-page .workspace-page-header { flex-wrap: wrap; }
-.ff-editor-page .workspace-page-header > div { min-width: 0; }
-
-.ff-actions label, .ff-actions select, .ff-actions form {
-    min-width: 0;
-    max-width: 100%;
-}
-.ff-actions select {
-    padding: 8px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text-primary);
-}
-.ff-actions :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.ff-triggers { min-width: 0; width: 100%; overflow-wrap: anywhere; }
-.ff-triggers input { display: block; max-width: 100%; background: inherit; color: inherit; border: 1px solid currentColor; border-radius: 6px; padding: .5rem; }
-.ff-triggers code { user-select: all; }
