@@ -8,6 +8,13 @@ import AuthProvider from
     "./features/auth/AuthProvider.tsx";
 
 import "./index.css";
+import "./design.css";
+
+function syncVisibility() {
+    document.documentElement.classList.toggle("motion-paused", document.hidden);
+}
+syncVisibility();
+document.addEventListener("visibilitychange", syncVisibility);
 
 
 const router = createBrowserRouter([{ path: "*", element: <App /> }]);

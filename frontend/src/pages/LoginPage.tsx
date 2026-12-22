@@ -305,6 +305,7 @@ export default function LoginPage() {
 
                 <PasswordField
                     id="login-password"
+                    action={<Link className="auth-text-link" to="/recover">Forgot password?</Link>}
                     value={password}
                     autoComplete="current-password"
                     disabled={isSubmitting}
@@ -359,7 +360,7 @@ export default function LoginPage() {
             </form>
 
 
-            <Link className="auth-text-link" to="/recover">Forgot password?</Link>
+
             <footer className="auth-footer">
 
                 <span>Don't have an account?</span>

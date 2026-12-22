@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Eye, EyeOff } from "lucide-react";
 
@@ -6,6 +6,9 @@ import { Eye, EyeOff } from "lucide-react";
 interface PasswordFieldProps {
 
     id: string;
+    label?: string;
+    minLength?: number;
+    action?: ReactNode;
 
     value: string;
 
@@ -26,6 +29,9 @@ interface PasswordFieldProps {
 export default function PasswordField({
 
     id,
+    label = "Password",
+    minLength,
+    action,
 
     value,
 
@@ -56,9 +62,7 @@ export default function PasswordField({
 
         <div className="auth-field">
 
-            <label htmlFor={id}>
-                Password
-            </label>
+            <div className="password-label"><label htmlFor={id}>{label}</label>{action}</div>
 
             <div className="password-input-container">
 
@@ -72,7 +76,7 @@ export default function PasswordField({
                     }
                     autoComplete={autoComplete}
                     disabled={disabled}
-                    required
+                    required minLength={minLength}
                     spellCheck={false}
                     aria-invalid={Boolean(error)}
                     aria-describedby={

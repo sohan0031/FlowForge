@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 
+import { RefreshCw } from "lucide-react";
 import { getBackendHealth } from "../services/api";
 
 type Status = "loading" | "online" | "offline";
@@ -76,7 +77,7 @@ export default function BackendStatus() {
     };
 
     return (
-        <section className="status-card">
+        <section className="connectivity" title={backend.message}>
 
             <div
                 className={`status-heading ${backend.status}`}
@@ -91,16 +92,14 @@ export default function BackendStatus() {
                 </strong>
             </div>
 
-            <p>{backend.message}</p>
 
             <button
-                className="retry-button"
+                className="icon-action"
+                aria-label="Check backend connection"
                 onClick={handleRetry}
                 disabled={backend.status === "loading"}
             >
-                {backend.status === "loading"
-                    ? "Checking..."
-                    : "Check again"}
+                <RefreshCw size={17} />
             </button>
 
         </section>

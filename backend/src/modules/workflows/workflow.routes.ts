@@ -1,3 +1,5 @@
+import { requireAuthenticatedUserId } from "../../common/auth/auth-context.js";
+import type { dashboard } from "./dashboard.service.js";
 import { Router } from "express";
 
 import type {
@@ -21,7 +23,8 @@ export function createWorkflowRouter(
 
     authenticate: RequestHandler,
 
-    service: WorkflowControllerService
+    service: WorkflowControllerService,
+    summary?: typeof dashboard
 
 ): Router {
 
@@ -49,6 +52,13 @@ export function createWorkflowRouter(
 
     router.use(authenticate);
 
+
+    if (summary) {
+        router.get("/dashboard", async (_req, res) => {
+            const data = await summary(requireAuthenticatedUserId(res));
+            res.json({ success: true, data });
+        });
+    }
 
     // Workflow collection routes.
 

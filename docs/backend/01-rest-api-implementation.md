@@ -374,3 +374,7 @@ See [current test evidence](../../PROJECT_STATUS.md).
 ## 11. Execution
 
 The authenticated workflow execute endpoint supports [direct 201](02-direct-execution.md) and [queued 202](03-background-execution.md) modes. The history and node endpoints expose progress in both modes. See [manual retry and idempotency contracts](../architecture/05-api-contracts.md#lists-and-idempotency) and [failure recovery](04-durable-execution.md). See [automatic triggers](05-automatic-triggers.md) for owner settings and signed ingress.
+
+## Dashboard summary
+
+Authenticated `GET /api/workflows/dashboard` returns a no-store success envelope. A repeatable-read snapshot counts active owned workflows and selects the most recently updated one (ID breaks ties), including its draft definition. The featured value is null when none exist. The executions count includes pending, running, completed and failed runs across all owned workflows, including retained history after soft deletion. Completed and failed counts cover the full history. Success rate is completed / (completed + failed), rounded to one decimal percent. Show an em dash with no terminal runs. Recent contains at most four rows ordered by creation time then ID descending, with the current workflow name, run ID, status, origin and creation time. No execution payloads are included. The dashboard refresh action reloads the snapshot.

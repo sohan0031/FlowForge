@@ -1,3 +1,5 @@
+import { readDashboard } from "../src/modules/workflows/dashboard.repository.js";
+import { summarize } from "../src/modules/workflows/dashboard.service.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -188,7 +190,8 @@ test("Integrates workflow and execution APIs with PostgreSQL", async () => {
                 "/api/workflows",
                 createWorkflowRouter(
                     authenticate,
-                    workflowService
+                    workflowService,
+                    async id => summarize(await readDashboard(tx, id))
                 )
             );
 
@@ -625,6 +628,17 @@ assert.equal(stored.version, 2);
                 await missing.json();
 
 
+                const stats = "/api/workflows/dashboard";
+                assert.equal((await request(stats, "GET", undefined, null)).status, 401);
+                const hidden = await request(stats, "GET", undefined, "test-other");
+                assert.deepEqual((await hidden.json()).data, {
+                    workflows: 0, executions: 0, completed: 0, failed: 0, featured: null, recent: []
+                });
+                const archived = (await (await request(stats)).json()).data;
+                assert.equal(archived.workflows, 0);
+                assert.equal(archived.featured, null);
+                assert.equal(archived.completed, 1);
+
                 // 13. Verify preserved historical access.
 
                 const historical = await request(
@@ -643,6 +657,24 @@ assert.equal(stored.version, 2);
                 assert.equal(preserved.status, 200);
 
                 await preserved.json();
+
+                const active = await tx.workflow.create({ data: { ownerId: owner.id, name: "Fresh", definition } });
+                await tx.execution.createMany({ data: Array.from({ length: 6 }, () => ({
+                    workflowId: active.id, workflowSnapshot: definition
+                })) });
+                await tx.execution.create({ data: { workflowId: active.id, workflowSnapshot: definition,
+                    status: "FAILED", startedAt: time, completedAt: time, error: { message: "fixture" } } });
+                const response = await request(stats);
+                assert.equal(response.headers.get("cache-control"), "no-store");
+                const summary = (await response.json()).data;
+                assert.equal(summary.workflows, 1);
+                assert.deepEqual(summary.featured.definition, definition);
+                assert.equal(summary.featured.id, active.id);
+                assert.equal(summary.executions, 8);
+                assert.equal(summary.completed, 1);
+                assert.equal(summary.failed, 1);
+                assert.equal(summary.recent.length, 4);
+                assert.equal((await (await request(stats, "GET", undefined, "test-other")).json()).data.executions, 0);
 
 
                 // 14. Verify historical ownership isolation.

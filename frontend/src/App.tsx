@@ -7,8 +7,7 @@ import {
 import WorkspaceLayout from
     "./layouts/WorkspaceLayout";
 
-import AuthLayout from
-    "./layouts/AuthLayout";
+
 
 import {
     RequireAuth,
@@ -39,6 +38,7 @@ import ExecutionDetailsPage from "./pages/ExecutionDetailsPage";
 import { lazy, Suspense } from "react";
 
 
+const AuthLayout = lazy(() => import("./layouts/AuthLayout"));
 const RecoveryPage = lazy(() => import("./pages/RecoveryPage"));
 const WorkflowEditorPage = lazy(
     () => import("./pages/WorkflowEditorPage")
@@ -67,7 +67,7 @@ export default function App() {
 
             <Route element={<PublicOnlyRoute />}>
 
-                <Route element={<AuthLayout />}>
+                <Route element={<Suspense fallback={<p role="status" className="skeleton">Loading sign in…</p>}><AuthLayout /></Suspense>}>
                     <Route path="/recover" element={<Suspense fallback={<p role="status">Loading recovery…</p>}><RecoveryPage /></Suspense>} />
 
                     <Route

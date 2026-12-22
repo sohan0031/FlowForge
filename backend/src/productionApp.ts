@@ -1,3 +1,4 @@
+import { dashboard } from "./modules/workflows/dashboard.service.js";
 import { operations } from "./operations.js";
 import { sessions, deliver, type Delivery } from "./modules/auth/session.routes.js";
 import { validSession } from "./modules/auth/session.repository.js";
@@ -65,7 +66,8 @@ export function createProductionApp(direct = directExecutionService, mode = exec
     // Workflow management API.
     const workflowRouter = createWorkflowRouter(
         authenticate,
-        workflowService
+        workflowService,
+        dashboard
     );
 
     // Execution history API.

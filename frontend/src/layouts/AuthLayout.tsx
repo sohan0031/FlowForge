@@ -1,44 +1,15 @@
-import { Outlet } from "react-router";
-
-import { Workflow } from "lucide-react";
-
+import { Outlet, useLocation } from "react-router";
+import Brand from "../components/Brand";
+import { Illustration } from "../components/FlowArt";
 
 export default function AuthLayout() {
-
-    return (
-
-        <main className="auth-layout">
-
-            <div className="auth-container">
-
-                <div className="auth-brand">
-
-                    <span className="workspace-brand-icon">
-
-                        <Workflow
-                            size={24}
-                            aria-hidden="true"
-                        />
-
-                    </span>
-
-                    <span className="workspace-brand-name">
-                        FlowForge
-                    </span>
-
-                </div>
-
-
-                <div className="auth-card">
-
-                    <Outlet />
-
-                </div>
-
-            </div>
-
-        </main>
-
-    );
-
+    const { pathname } = useLocation();
+    return <main className="welcome">
+        <section className="intro">
+            <Brand />
+            <p>Build workflows. <span>Automate the rest.</span></p>
+            <Illustration />
+        </section>
+        <div key={pathname} className="glass-panel"><Outlet /></div>
+    </main>;
 }

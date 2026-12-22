@@ -82,7 +82,7 @@ Implements top-level JSON field selection, strict typed predicates for all six o
 
 **FR-21, 26–29 · NFR-01–04, 07, 09, 12, 15.** Publish conditions, results and failures against provisional targets of CRUD p95 ≤500 ms excluding external calls, dashboard ≤2 s, 50 concurrent users and 100-node controlled graphs. Exercise alerts and saturation limits, record deviations.
 
-### 17A — Docker, CI/CD preparation and deployment readiness · implemented locally
+### 17A — Docker, CI/CD preparation and deployment readiness · native AMD64 and ARM64 CI passed
 
 The [deployment guide](docs/backend/07-deployment.md) covers TLS-enabled Compose, Caddy, private data networking, one-shot migration, worker and scheduler lifecycle, persistent storage, security scans, isolated CI and the VM release procedure. Local AMD64 integration and populated restoration are exercised. Review actual verification and remaining gates in the [handover](PROJECT_STATUS.md).
 

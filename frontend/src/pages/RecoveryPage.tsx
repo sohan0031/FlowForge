@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import PasswordField from "../features/auth/PasswordField";
 import { Link } from "react-router";
 import { apiClient, isRecord, invalidApiResponse } from "../services/api.ts";
 
 export default function RecoveryPage() {
     const [step, setStep] = useState<"email" | "code" | "done">("email");
+    const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const active = useRef<AbortController | null>(null);
@@ -24,7 +26,10 @@ export default function RecoveryPage() {
                 await apiClient.requestNoContent("/api/auth/reset-password", { method: "POST",
                     body: { token: fields.get("code"), password: fields.get("password") }, signal: controller.signal });
             }
-            if (!controller.signal.aborted) setStep(step === "email" ? "code" : "done");
+            if (!controller.signal.aborted) {
+                setPassword("");
+                setStep(step === "email" ? "code" : "done");
+            }
         } catch {
             if (!controller.signal.aborted) setError(step === "email" ? "Check your address and try again later."
                 : "Check the code and password. Request a new code if the old one has expired.");
@@ -45,13 +50,12 @@ export default function RecoveryPage() {
                     <label className="auth-field">Reset code
                         <input required name="code" autoComplete="one-time-code" maxLength={43} />
                     </label>
-                    <label className="auth-field">New password
-                        <input required name="password" type="password" minLength={15} autoComplete="new-password" aria-describedby="policy" />
-                    </label>
-                    <p id="policy">Use at least 15 characters. Avoid common passwords and personal details.</p>
+                    <PasswordField id="reset-password" value={password} label="New password"
+                        minLength={15} autoComplete="new-password" onChange={setPassword} disabled={busy}
+                        hint="Use at least 15 characters. Avoid common passwords and personal details." />
                 </>}
                 <button className="auth-submit-button" disabled={busy}>{step === "email" ? "Send reset code" : "Change password"}</button>
-                {step === "code" && <button type="button" disabled={busy} onClick={() => { setError(""); setStep("email"); }}>Request another code</button>}
+                {step === "code" && <button type="button" disabled={busy} onClick={() => { setPassword(""); setError(""); setStep("email"); }}>Request another code</button>}
             </form>}
         <Link className="auth-text-link" to="/login">Return to sign in</Link>
     </div>;

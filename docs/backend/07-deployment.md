@@ -56,6 +56,8 @@ The proposed Ampere A1 Flex allocation of 2 OCPUs and 12 GB RAM fits Oracle's do
 
 The default steady-state container memory ceilings total 2,432 MiB. The 768 MiB one-shot migration is additional during upgrades. The proposed 12 GB RAM is sufficient for these ceilings plus operating system, Docker and build overhead. CPU ceilings total 4 OCPUs across potentially active services, so two physical OCPUs can experience contention under concurrent load. Build sequentially if needed (set COMPOSE_PARALLEL_LIMIT=1), begin with the default two worker slots, and measure execution and request latency before opening public traffic. This is a sizing assessment. Sustained performance on A1 has yet to be measured.
 
+[Module 17A verification](https://github.com/sohan0031/FlowForge/actions/runs/50771236924) passed all four native AMD64 and ARM64 jobs at 3869d95, including migrations, TLS startup, API and worker probes, execution smoke, restore and scans. This evidence predates UI-1. Target VM performance and staging rollback remain unverified.
+
 Public repository visibility was checked using the GitHub API. Standard native Linux runners are free for public repositories, including ubuntu-24.04 and ubuntu-24.04-arm. [GitHub standard runner specifications](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 
 ## Troubleshooting

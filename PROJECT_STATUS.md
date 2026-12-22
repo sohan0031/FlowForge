@@ -2,7 +2,15 @@
 
 2026-12-21 · branch main · V1.0 preparation
 
-Reviewed Modules 15 (c7b7c12) and 16 (004aabf) synchronized with origin/main by fast-forward, confirmed zero divergence. Module 17A is local for review.
+Reviewed Modules 15 (c7b7c12) and 16 (004aabf) synchronized with origin/main by fast-forward, confirmed zero divergence. Module 17A and CI corrections synchronized through 3869d95. UI-1 is local for review.
+
+## UI-1 · dashboard, authentication and shared shell
+
+All four approved external PNGs were inspected read-only. Dashboard and authentication use React, SVG and CSS, with shared branding, responsive navigation, reduced motion and visibility handling. The [design guide](docs/ui-design-system.md) records conventions. The [dashboard endpoint](docs/backend/01-rest-api-implementation.md#dashboard-summary) uses an owned snapshot and bounded activity. Success rate excludes pending and running runs. No dependency or migration changes.
+
+UI-1 checks passed 134 frontend unit/API, 74 UI, 150 backend and 39 database integration tests (397 total). Seven existing migrations applied to a fresh loopback PostgreSQL 19 cluster on port 58741, verified by data directory and stopped after testing. The dashboard integration covers cross-account isolation, archived history and totals beyond recent rows. The first new UI hook returned a pending mock as cleanup. Correcting the hook fixed the timeout without changing assertions. Frontend lint, application and test TypeScript checks, both builds and Compose configuration passed. Vite still warns about a dependency directive.
+
+Owner review remains for visual fidelity, responsive layouts, keyboard navigation, reduced motion, authentication, saved graphs and empty/pending history. Docker Desktop was offline for UI-1. No existing services or data changed. Queue tests were outside this focused pass. Run the full regression at UI-3.
 
 ## Current capabilities
 
@@ -17,7 +25,7 @@ Reviewed Modules 15 (c7b7c12) and 16 (004aabf) synchronized with origin/main by 
 - [Module 16](docs/backend/06-operations.md) adds correlated logs, private probes, worker pulses and a repeatable benchmark. Set an independent OPS_TOKEN. With 50 concurrent clients CRUD p95 was 213.32 ms. All 400 nodes completed across four runs. Recent list API p95 was 118.96 ms. The two-second browser target is unverified.
 - [Module 17A](docs/backend/07-deployment.md) packages the application and TLS data services in isolated Compose networks. It adds a private exact-proxy setting, one-shot migration, service probes, CI and a future VM release script.
 
-## Verification
+## Module 17A verification baseline
 
 All 423 regression tests passed after fresh lockfile installations in a temporary source copy. Module 16 had 421.
 
@@ -33,7 +41,7 @@ All 423 regression tests passed after fresh lockfile installations in a temporar
 
 Seven migrations applied on the verified disposable PostgreSQL 19 cluster (56482) with dedicated Redis 7.0.15 (56483). Session races, reset expiry and single use, shared limits, keyboard recovery and proxy configuration passed. One initial webhook integration case failed; two subsequent full queue runs passed all 33 cases. Both npm audits reported zero vulnerabilities. The native temporary services were stopped. No external email, live HTTP or interactive browser checks. Frontend build warned about a dependency directive.
 
-Docker Desktop 29.10.2 and Compose 5.8.1, Linux AMD64: all production-mode images built successfully, PostgreSQL 17.12 and Redis 7.4.12 used private authenticated TLS, and Node 22.24.0 and Caddy 2.11.9-flowforge served the application. The complete smoke passed on the final images. All four disposable container projects and their synthetic volumes were removed after verification. Local Trivy 0.69.3 scans found zero fixable high or critical vulnerabilities after upgrading the runtime and rebuilding the two upstream Go components. Secret scans found zero high or critical findings in the API, migration, proxy and PostgreSQL images. The initial fixable findings were addressed without exclusions. GitHub workflow syntax passed actionlint. Both Go components cross-built successfully for ARM64. The full ARM64 image build could not execute target Linux binaries on this Docker Desktop host (exec format error). The CI ARM64 job configures QEMU. GitHub-hosted CI execution and external deployment remain pending.
+Docker Desktop 29.10.2 and Compose 5.8.1, Linux AMD64: all production-mode images built successfully, PostgreSQL 17.12 and Redis 7.4.12 used private authenticated TLS, and Node 22.24.0 and Caddy 2.11.9-flowforge served the application. The complete smoke passed on the final images. All four disposable container projects and their synthetic volumes were removed after verification. Local Trivy 0.69.3 scans found zero fixable high or critical vulnerabilities after upgrading the runtime and rebuilding the two upstream Go components. Secret scans found zero high or critical findings in the API, migration, proxy and PostgreSQL images. The initial fixable findings were addressed without exclusions. GitHub workflow syntax passed actionlint. Both Go components cross-built successfully for ARM64. The full ARM64 image build could not execute target Linux binaries on this Docker Desktop host (exec format error). Native hosted checks below supersede this local limitation. External deployment remains pending.
 
 ## V0.8 acceptance
 
@@ -43,7 +51,7 @@ SRS §§2 and 7 functional coverage includes queues, checkpoints, bounded retrie
 
 Read [AGENTS](AGENTS.md), [roadmap](ROADMAP.md), [SRS](FlowForge-SRS-v0.1.md), [engine design](docs/architecture/04-workflow-engine-design.md) and [API contracts](docs/architecture/05-api-contracts.md). Inspect Git status before editing.
 
-Module 17A has been reviewed and its synchronization is authorized with the directly related CI changes. Module 17B awaits authorization and the outstanding platform and release checks.
+Module 17A synchronization is complete. Module 17B awaits authorization and the outstanding platform and release checks.
 
 ## Module 17A hosted verification checkpoint
 
@@ -51,4 +59,4 @@ GitHub API confirmed the repository is public. The workflow now verifies regress
 
 The original intermittent webhook failure did not retain assertion diagnostics. Review identified shared Redis namespaces and retained database fixtures across test cases, allowing subsequent workers to interact with prior cases. Each case now has a separate namespace, checks for outstanding execution contamination, cleans only its own records, and awaits the TCP fault proxy shutdown. Six concurrent webhook deliveries must produce one 202 and five 409 responses. The execution wait reports terminal failure or timeout state without exposing payloads. The type check, clean PostgreSQL migrations, and three full isolated queue suites passed all 33 tests each. The historical failure did not reproduce, so its exact trigger remains unconfirmed.
 
-Hosted workflow results will be recorded after the reviewed commits are synchronized.
+[Initial CI](https://github.com/sohan0031/FlowForge/actions/runs/50770142217) passed both container jobs. The regression database guard caught an incorrect CI role. Aligning the fixture with flowforge_app preserved the guard. Local reruns passed 39 database and 33 queue tests. [Corrected CI](https://github.com/sohan0031/FlowForge/actions/runs/50771236924) passed all four native AMD64 and ARM64 regression and container jobs at 3869d95, before UI-1.
